@@ -26,15 +26,24 @@ from datetime import datetime, date, timezone, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
 
-# Supabase marks table — mirrors browser dashboard mark state so CLI and web
-# stay in sync across devices. Publishable key is frontend-safe by design.
-SUPABASE_URL = "https://kjpsyeetyknhuselzcqi.supabase.co"
-SUPABASE_KEY = "sb_publishable_KqhmJtgxzWVecjBQzLGFAw_ebxdBRBm"
+# Supabase marks table: mirrors browser dashboard mark state so CLI and web
+# stay in sync across devices. Optional - set SUPABASE_URL + SUPABASE_KEY in
+# env to enable. Publishable key is frontend-safe by Supabase design, but you
+# should NOT use someone else's project URL: any writes you make would land
+# in their data.
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_KEY = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+
+
+def _supabase_enabled() -> bool:
+    return bool(SUPABASE_URL and SUPABASE_KEY)
 
 
 def supabase_upsert_mark(opp_id: int, status: str) -> bool:
     """Mirror a mark to supabase. Non-fatal on failure (CLI's local DB write
     is authoritative; supabase is for dashboard cross-device sync)."""
+    if not _supabase_enabled():
+        return False
     # Map db statuses to the constrained set the marks table accepts.
     sb_status = {"sent": "sent", "dropped": "dropped", "rejected": "rejected"}.get(status)
     if sb_status is None:
@@ -67,6 +76,8 @@ def supabase_upsert_mark(opp_id: int, status: str) -> bool:
 
 def supabase_delete_mark(opp_id: int) -> bool:
     """Used when reverting status back to 'scored' (un-mark)."""
+    if not _supabase_enabled():
+        return False
     try:
         req = urllib.request.Request(
             f"{SUPABASE_URL}/rest/v1/marks?opportunity_id=eq.{int(opp_id)}",
@@ -699,6 +710,9 @@ def cmd_html(args):
 
     template = (TEMPLATES_DIR / "index.html").read_text(encoding="utf-8")
     html = template.replace("__DATA__", json.dumps(data, default=str, ensure_ascii=False))
+    # Substitute Supabase config from env (empty -> dashboard runs in localStorage-only mode).
+    html = html.replace("__SUPABASE_URL__", SUPABASE_URL or "")
+    html = html.replace("__SUPABASE_KEY__", SUPABASE_KEY or "")
     html = html.replace("__META__", json.dumps(meta, ensure_ascii=False))
 
     # Write to both repo root (for Vercel default serving) and docs/ (archive).
