@@ -1,0 +1,54 @@
+# --- Secrets ---
+.env
+.env.local
+*.key
+*.pem
+secrets.local.*
+
+# --- Personal pipeline data ---
+# The DB contains your job-search history, scored opportunities, drafted
+# answers, and Supabase tokens. NEVER commit this file.
+data/*.db
+data/*.db-journal
+data/*.db.bak-*
+data/*.db.backup-*
+data/_*.txt
+data/_*.html
+data/_*.json
+data/test_batch_*.json
+data/op_track_ids.txt
+
+# Rendered dashboards include your personal job list and scores. Keep local.
+# (Note path-anchored '/index.html' so it doesn't also exclude templates/index.html.)
+docs/
+/index.html
+
+# Daily digest summaries (your scoring outputs by date).
+digests/
+
+# Drafted cover letters, outreach notes, resume PDFs — never commit.
+resume/
+drafts/
+
+# Per-run logs (verbose, machine-local).
+scripts/auto_run.log
+scripts/*.log
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/
+*.egg-info/
+
+# --- Editor / OS junk ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+desktop.ini
+Thumbs.db

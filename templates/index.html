@@ -1,0 +1,2617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>next-bet — opportunity dashboard</title>
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg-1: #111;
+    --bg-2: #161616;
+    --bg-3: #1d1d1d;
+    --border: #222;
+    --text: #e5e5e5;
+    --text-2: #a0a0a0;
+    --text-3: #707070;
+    --accent: #60a5fa;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'IBM Plex Sans', 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  header {
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--border);
+    padding: 0.9rem 1.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .stats {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--text-3);
+    flex-wrap: wrap;
+  }
+  .stats strong { color: var(--text-2); font-weight: 500; }
+  .filters {
+    background: var(--bg-1);
+    padding: 0.7rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 60px;
+    z-index: 9;
+  }
+  input, select {
+    background: var(--bg-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.4rem 0.6rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-family: inherit;
+  }
+  input[type="search"] { min-width: 240px; }
+  input:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .filter-meta {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: 0.78rem;
+  }
+  .filter-meta strong { color: var(--text); font-weight: 500; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  thead th {
+    text-align: left;
+    padding: 0.55rem 0.85rem;
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-3);
+    font-weight: 600;
+    user-select: none;
+  }
+  thead th.sortable { cursor: pointer; }
+  thead th.sortable:hover { color: var(--text); }
+  thead th.sort-active { color: var(--accent); }
+  tbody td {
+    padding: 0.7rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    font-size: 0.83rem;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  tbody tr:hover td { background: var(--bg-2); }
+  .col-score { width: 60px; }
+  .col-company { width: 22%; }
+  .col-role { width: 20%; }
+  .col-sector { width: 14%; }
+  .col-location { width: 12%; }
+  .col-stage { width: 8%; }
+  .col-source { width: 10%; }
+  .col-time { width: 70px; }
+  .score {
+    display: inline-block;
+    font-weight: 600;
+    padding: 0.18rem 0.45rem;
+    border-radius: 3px;
+    min-width: 1.6rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.85rem;
+  }
+  .score.s9, .score.s10 { background: rgba(74, 222, 128, 0.18); color: var(--green); }
+  .score.s7, .score.s8  { background: rgba(96, 165, 250, 0.18); color: var(--accent); }
+  .score.s5, .score.s6  { background: rgba(251, 191, 36, 0.18); color: var(--yellow); }
+  .score.s0, .score.s1, .score.s2, .score.s3, .score.s4 { background: rgba(248, 113, 113, 0.18); color: var(--red); }
+  .bonus-pos { color: var(--green); font-weight: bold; margin-left: 0.2rem; cursor: help; }
+  .bonus-neg { color: var(--text-3); font-weight: bold; margin-left: 0.2rem; cursor: help; }
+  .raw-score { font-size: 0.65rem; color: var(--text-3); margin-top: 0.2rem; }
+  .raw-score .delta { color: var(--text-3); }
+  .freshness-badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 3px;
+    margin-top: 0.3rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .fb-fresh { background: rgba(74, 222, 128, 0.18); color: var(--green); }
+  .fb-recent { background: rgba(96, 165, 250, 0.18); color: var(--accent); }
+  .fb-stale { background: rgba(248, 113, 113, 0.12); color: var(--text-3); }
+  .fb-old { background: rgba(248, 113, 113, 0.18); color: var(--red); }
+  .company { font-weight: 600; color: #fff; }
+  .reason { color: var(--text-2); font-size: 0.8rem; margin-top: 0.4rem; }
+  .role-title { color: var(--text); }
+  .role-track { color: var(--text-3); font-size: 0.72rem; margin-top: 0.3rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .sector { color: var(--text-2); font-size: 0.78rem; }
+  .location { color: var(--text-2); font-size: 0.78rem; }
+  .stage { color: var(--text-2); font-size: 0.78rem; }
+  .time { color: var(--text-3); font-size: 0.72rem; white-space: nowrap; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .empty { padding: 4rem 2rem; text-align: center; color: var(--text-3); }
+  .scored-recent td { background: rgba(96, 165, 250, 0.04); }
+  /* Intel block — outreach signals */
+  .intel {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.6rem;
+    background: rgba(96, 165, 250, 0.06);
+    border-left: 2px solid var(--accent);
+    border-radius: 0 3px 3px 0;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+  .intel-row { margin: 0.15rem 0; color: var(--text-2); }
+  .intel-row .label {
+    display: inline-block;
+    min-width: 4.5rem;
+    color: var(--text-3);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+    margin-right: 0.4rem;
+  }
+  .intel-row.hook { color: var(--text); }
+  .intel-row.play {
+    background: rgba(74, 222, 128, 0.08);
+    padding: 0.25rem 0.4rem;
+    border-radius: 3px;
+    margin-top: 0.35rem;
+    color: var(--green);
+  }
+  .intel-row.play .label { color: var(--green); opacity: 0.7; }
+  .chan-pill {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border-radius: 9px;
+    background: var(--bg-3);
+    color: var(--text-2);
+    font-size: 0.68rem;
+    margin-right: 0.3rem;
+    margin-bottom: 0.15rem;
+    border: 1px solid var(--border);
+  }
+  .chan-pill.email { color: var(--green); border-color: rgba(74, 222, 128, 0.3); }
+  .chan-pill.twitter { color: var(--accent); border-color: rgba(96, 165, 250, 0.3); }
+  .chan-pill.linkedin { color: var(--accent); border-color: rgba(96, 165, 250, 0.3); }
+  .chan-pill.ats { color: var(--text-3); }
+  .chan-pill.hn { color: var(--yellow); border-color: rgba(251, 191, 36, 0.3); }
+  .spec-badge {
+    display: inline-block;
+    padding: 0.05rem 0.35rem;
+    border-radius: 3px;
+    font-size: 0.65rem;
+    margin-left: 0.4rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
+  .spec-badge.custom_role { background: rgba(74, 222, 128, 0.15); color: var(--green); }
+  .spec-badge.templated { background: rgba(160, 160, 160, 0.12); color: var(--text-3); }
+  .spec-badge.generic { background: rgba(248, 113, 113, 0.12); color: var(--red); }
+  /* Play type — what action to take */
+  .play-pill {
+    display: inline-block;
+    padding: 0.18rem 0.5rem;
+    border-radius: 3px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    margin-top: 0.4rem;
+    margin-right: 0.4rem;
+    letter-spacing: 0.02em;
+  }
+  .play-pill.jingxiu { background: rgba(74, 222, 128, 0.18); color: var(--green); }
+  .play-pill.zhitou  { background: rgba(96, 165, 250, 0.15); color: var(--accent); }
+  /* Visa signal badge */
+  .visa-badge {
+    display: inline-block;
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    margin-top: 0.4rem;
+    margin-right: 0.4rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .visa-badge.defense              { background: rgba(248, 113, 113, 0.25); color: #fca5a5; }
+  .visa-badge.citizenship_required { background: rgba(248, 113, 113, 0.18); color: var(--red); }
+  .visa-badge.clearance_required   { background: rgba(248, 113, 113, 0.18); color: var(--red); }
+  .visa-badge.explicitly_friendly  { background: rgba(74, 222, 128, 0.15); color: var(--green); }
+  /* CC analysis block — Opus 4.7 deep dive on selected roles */
+  .cc-block {
+    margin-top: 0.4rem;
+    padding: 0.55rem 0.7rem;
+    background: linear-gradient(90deg, rgba(124, 58, 237, 0.10) 0%, rgba(124, 58, 237, 0.03) 100%);
+    border-left: 3px solid #8b5cf6;
+    border-radius: 0 4px 4px 0;
+    font-size: 0.8rem;
+  }
+  .cc-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.7rem;
+    color: var(--text-3);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .cc-stamp { color: #c4b5fd; font-weight: 600; }
+  .cc-verdict {
+    display: inline-block;
+    padding: 0.18rem 0.5rem;
+    border-radius: 3px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .cc-verdict.jingxiu     { background: rgba(74, 222, 128, 0.20); color: var(--green); }
+  .cc-verdict.zhitou      { background: rgba(96, 165, 250, 0.18); color: var(--accent); }
+  .cc-verdict.stretch     { background: rgba(251, 191, 36, 0.18); color: var(--yellow); }
+  .tier-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:600; }
+  .tier-badge.T1 { background:rgba(239, 68, 68, 0.18); color:#fca5a5; border:1px solid rgba(239,68,68,0.35); }
+  .tier-badge.T2 { background:rgba(74, 222, 128, 0.18); color:#86efac; border:1px solid rgba(74,222,128,0.30); }
+  .tier-badge.T3 { background:rgba(96, 165, 250, 0.15); color:#93c5fd; border:1px solid rgba(96,165,250,0.25); }
+  .tier-badge.T4 { background:rgba(148,163,184,0.15); color:#94a3b8; border:1px solid rgba(148,163,184,0.25); }
+  .new-badge { display:inline-block; padding:1px 6px; margin-left:4px; border-radius:3px; font-size:10px; font-weight:600; background:rgba(251,191,36,0.20); color:#fbbf24; border:1px solid rgba(251,191,36,0.35); }
+  .unknown-date-badge { display:inline-block; padding:1px 6px; margin-left:4px; border-radius:3px; font-size:10px; font-weight:500; background:rgba(148,163,184,0.10); color:#94a3b8; border:1px dashed rgba(148,163,184,0.4); cursor:help; }
+  .network-signal { background:rgba(239,68,68,0.10); border-left:3px solid #ef4444; padding:6px 10px; margin:6px 0; font-size:12px; color:#fca5a5; border-radius:3px; }
+  .outreach-toggle { display:inline-block; cursor:pointer; padding:3px 10px; margin-top:6px; background:rgba(96,165,250,0.15); border:1px solid rgba(96,165,250,0.3); border-radius:4px; font-size:11px; color:#93c5fd; user-select:none; }
+  .outreach-toggle:hover { background:rgba(96,165,250,0.25); }
+  .outreach-draft { display:none; margin-top:6px; padding:10px 12px; background:rgba(15,23,42,0.6); border:1px solid rgba(96,165,250,0.2); border-radius:4px; font-family:'SF Mono','Consolas',monospace; font-size:12px; white-space:pre-wrap; line-height:1.5; color:#cbd5e1; }
+  .outreach-draft.open { display:block; }
+  .copy-btn { float:right; padding:2px 8px; font-size:10px; background:rgba(96,165,250,0.2); border:1px solid rgba(96,165,250,0.4); border-radius:3px; color:#93c5fd; cursor:pointer; }
+  .action-summary { font-size:12px; color:#fbbf24; margin-top:6px; font-weight:500; }
+  .tier-section { margin: 20px 0; }
+  .tier-section h3 { font-size:14px; margin: 0 0 10px 0; padding: 8px 12px; background: rgba(15,23,42,0.5); border-radius: 4px; }
+  .tier-section.T1 h3 { color:#fca5a5; border-left:4px solid #ef4444; }
+  .tier-section.T2 h3 { color:#86efac; border-left:4px solid #4ade80; }
+  .tier-section.T3 h3 { color:#93c5fd; border-left:4px solid #60a5fa; }
+  .tier-row { display:grid; grid-template-columns: 70px 1.4fr 1.4fr 70px 60px auto; gap:10px; padding:8px 12px; align-items:center; border-bottom:1px solid rgba(148,163,184,0.08); }
+  .tier-row:hover { background:rgba(15,23,42,0.4); }
+  .tier-row .co { font-weight:600; }
+  .tier-row .role-cell { color:#cbd5e1; font-size:13px; }
+  .tier-row .fit-num { font-size:13px; font-weight:600; color:#fbbf24; }
+  /* Mark-status controls: per-row action buttons + the badge shown on already-marked rows. */
+  .row-actions { display:inline-flex; gap:4px; align-items:center; }
+  .mark-btn {
+    font-size:11px; padding:3px 7px; border-radius:3px; cursor:pointer;
+    background:rgba(148,163,184,0.10); border:1px solid rgba(148,163,184,0.25);
+    color:#cbd5e1; user-select:none;
+  }
+  .mark-btn:hover { background:rgba(148,163,184,0.18); color:var(--text); }
+  .mark-btn.sent { color:#86efac; border-color:rgba(74,222,128,0.35); background:rgba(74,222,128,0.10); }
+  .mark-btn.sent:hover { background:rgba(74,222,128,0.18); }
+  .mark-btn.drop { color:#fca5a5; border-color:rgba(248,113,113,0.30); background:rgba(248,113,113,0.08); }
+  .mark-btn.drop:hover { background:rgba(248,113,113,0.16); }
+  .mark-flash { font-size:11px; color:#86efac; margin-left:6px; opacity:0; transition:opacity 0.2s; }
+  .mark-flash.show { opacity:1; }
+  .marked-badge {
+    display:inline-block; font-size:11px; padding:2px 8px; border-radius:3px;
+    font-weight:600; margin-left:6px;
+  }
+  .marked-badge.sent { color:#86efac; background:rgba(74,222,128,0.12); border:1px solid rgba(74,222,128,0.35); }
+  .marked-badge.dropped { color:#94a3b8; background:rgba(148,163,184,0.10); border:1px solid rgba(148,163,184,0.25); }
+  .marked-badge .src { font-weight:400; opacity:0.65; margin-left:4px; font-size:10px; }
+  .unmark-link { font-size:10px; color:#94a3b8; cursor:pointer; margin-left:6px; text-decoration:underline; }
+  .unmark-link:hover { color:var(--text); }
+  .cc-verdict.skip        { background: rgba(160, 160, 160, 0.18); color: var(--text-3); }
+  .cc-verdict.visa_block  { background: rgba(248, 113, 113, 0.22); color: var(--red); }
+  .cc-fit {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #c4b5fd;
+    font-size: 0.95rem;
+  }
+  .cc-analysis-text { color: var(--text); margin: 0.35rem 0; line-height: 1.5; }
+  .cc-next {
+    background: rgba(74, 222, 128, 0.10);
+    padding: 0.3rem 0.5rem;
+    border-radius: 3px;
+    margin-top: 0.4rem;
+    color: var(--green);
+    font-weight: 500;
+  }
+  .cc-next .label {
+    color: var(--green); opacity: 0.7;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-right: 0.4rem;
+  }
+  .cc-meta-pills { display: inline-flex; gap: 0.3rem; margin-left: 0.5rem; }
+  .cc-meta-pill {
+    font-size: 0.65rem;
+    padding: 0.08rem 0.4rem;
+    border-radius: 9px;
+    background: var(--bg-3);
+    color: var(--text-2);
+    border: 1px solid var(--border);
+  }
+  .cc-meta-pill.visa-ok { color: var(--green); border-color: rgba(74, 222, 128, 0.3); }
+  .cc-meta-pill.visa-block { color: var(--red); border-color: rgba(248, 113, 113, 0.3); }
+  .cc-meta-pill.senior-fit { color: var(--green); border-color: rgba(74, 222, 128, 0.3); }
+  .cc-meta-pill.senior-stretch { color: var(--yellow); border-color: rgba(251, 191, 36, 0.3); }
+  .cc-meta-pill.senior-reach, .cc-meta-pill.senior-big_reach { color: var(--red); border-color: rgba(248, 113, 113, 0.3); }
+  /* CC info banner + quick-tab buttons */
+  .cc-banner {
+    background: linear-gradient(90deg, rgba(124, 58, 237, 0.10), rgba(124, 58, 237, 0.02));
+    border-bottom: 1px solid rgba(124, 58, 237, 0.3);
+    padding: 0.55rem 1.5rem;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  .cc-banner strong { color: #c4b5fd; }
+  .quick-tabs {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    margin-right: 0.4rem;
+  }
+  .quick-tab {
+    padding: 0.35rem 0.65rem;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--bg-2);
+    color: var(--text-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .quick-tab:hover { background: var(--bg-3); color: var(--text); }
+  .quick-tab.active {
+    background: rgba(124, 58, 237, 0.18);
+    color: #c4b5fd;
+    border-color: rgba(124, 58, 237, 0.5);
+  }
+  .quick-tab .count {
+    font-weight: 400;
+    opacity: 0.7;
+    margin-left: 0.3rem;
+    font-size: 0.72rem;
+  }
+  @media (max-width: 900px) {
+    .col-stage, .col-source { display: none; }
+    thead th.col-stage, thead th.col-source { display: none; }
+  }
+  /* ===== Inbox redesign (2026-05-19) ===== */
+  main { max-width: 1280px; margin: 0 auto; padding: 1.5rem 1.5rem 3rem 1.5rem; }
+  /* Pipeline stats — inline flat text, no card containers (was .stat-pill cards) */
+  .pipeline-stats { display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; align-items: baseline; font-size: 13px; color: var(--text-2); }
+  .pipeline-stats .ps-item { display: inline-flex; gap: 0.3rem; align-items: baseline; }
+  .pipeline-stats .ps-item strong { font-weight: 600; font-size: 14px; color: var(--text); }
+  .pipeline-stats .ps-item.ps-top strong { color: #fbbf24; }
+  .pipeline-stats .ps-item.ps-ok strong { color: #93c5fd; }
+  .pipeline-stats .ps-item.ps-draft strong { color: #93c5fd; }
+  .pipeline-stats .ps-item.ps-sent strong { color: #86efac; }
+  .pipeline-stats .ps-item.ps-await strong { color: #fbbf24; }
+  .pipeline-stats .ps-sep { color: var(--text-3); opacity: 0.5; }
+  .pipeline-stats .ps-spacer { margin-left: auto; opacity: 0; }
+  .pipeline-stats .subtle { color: var(--text-3); }
+  .pipeline-stats .subtle strong { color: var(--text-2); font-weight: 500; }
+  /* List filter chips — second row under tabs */
+  .list-filters { padding: 8px 12px; border-bottom: 1px solid var(--border); background: rgba(15,23,42,0.4); }
+  .lf-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; }
+  .lf-row + .lf-row { margin-top: 6px; }
+  .lf-label { color: var(--text-3); width: 28px; flex-shrink: 0; font-weight: 500; }
+  .lf-chip { padding: 3px 10px; border-radius: 12px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--text-2); transition: all 0.15s; user-select: none; }
+  .lf-chip:hover { background: rgba(96,165,250,0.08); color: var(--text); }
+  .lf-chip.active { background: rgba(96,165,250,0.18); border-color: rgba(96,165,250,0.45); color: #93c5fd; }
+  .lf-chip .lf-n { opacity: 0.5; font-size: 10px; margin-left: 2px; }
+  .lf-chip.active .lf-n { opacity: 0.9; }
+  /* Empty state per tab — friendly + actionable */
+  .tab-empty { padding: 48px 24px; text-align: center; color: var(--text-3); }
+  .tab-empty .te-msg { font-size: 15px; color: var(--text-2); margin-bottom: 6px; }
+  .tab-empty .te-sub { font-size: 13px; color: var(--text-3); margin-bottom: 16px; line-height: 1.5; }
+  .tab-empty .te-link { padding: 6px 14px; background: rgba(96,165,250,0.12); border: 1px solid rgba(96,165,250,0.35); color: #93c5fd; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 13px; }
+  .tab-empty .te-link:hover { background: rgba(96,165,250,0.22); }
+  /* Advanced toggle below dashboard — visually de-emphasized */
+  .advanced-toggle { margin-top: 24px; opacity: 0.85; }
+  .advanced-toggle > summary { font-size: 12px; color: var(--text-3); }
+  /* Warm-intro network signal inline in list row (was hidden in detail pane only) */
+  .lr-net { font-size: 11px; color: #fca5a5; margin-top: 3px; line-height: 1.35; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* Top-fit highlight (fit >= 9) — gold accent so Foresight-tier roles stand
+     out within the 最适合 tab without needing a separate sub-tab */
+  .list-row.is-top-fit { border-left: 3px solid #fbbf24; background: rgba(251,191,36,0.04); }
+  .list-row.is-top-fit:hover { background: rgba(251,191,36,0.08); }
+  .list-row.is-top-fit.selected { background: rgba(251,191,36,0.14); }
+  .list-row.is-top-fit .lr-co::before { content: '🏆 '; font-size: 0.85em; }
+  /* Application question/answer block in detail pane */
+  .app-section { background: rgba(96,165,250,0.04); border-left: 3px solid rgba(96,165,250,0.35); padding: 0.7rem 0.95rem; border-radius: 3px; margin: 0.9rem 0; }
+  .app-section.dim { background: rgba(148,163,184,0.05); border-left-color: rgba(148,163,184,0.25); }
+  .app-section > .label { color: #93c5fd; font-weight: 500; font-size: 13px; display: block; margin-bottom: 8px; }
+  .app-section.dim > .label { color: var(--text-3); }
+  .app-list { display: flex; flex-direction: column; gap: 14px; }
+  .app-q { padding: 8px 10px; background: rgba(15,23,42,0.5); border: 1px solid rgba(96,165,250,0.12); border-radius: 4px; }
+  .app-q-text { font-weight: 600; color: var(--text); font-size: 13px; line-height: 1.4; }
+  .app-q-meta { font-size: 10px; color: var(--text-3); margin: 4px 0 8px; text-transform: lowercase; }
+  .app-a-wrap { display: flex; gap: 8px; align-items: flex-start; }
+  .app-a-text { flex: 1; padding: 8px 10px; background: rgba(15,23,42,0.7); border: 1px solid rgba(74,222,128,0.18); border-radius: 4px; color: #d1d5db; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; }
+  .btn-copy-mini { flex-shrink: 0; padding: 4px 10px; background: rgba(96,165,250,0.12); border: 1px solid rgba(96,165,250,0.3); color: #93c5fd; border-radius: 3px; cursor: pointer; font-family: inherit; font-size: 11px; height: fit-content; }
+  .btn-copy-mini:hover { background: rgba(96,165,250,0.22); }
+  .completeness-pill.has-answers { background: rgba(96,165,250,0.16); color: #93c5fd; border-color: rgba(96,165,250,0.32); }
+  /* Legacy compact-stats kept hidden via dashboard-mode (just in case some path still renders it) */
+  .compact-stats { display: flex; gap: 0.4rem; margin-top: 0.5rem; flex-wrap: wrap; align-items: center; }
+  .stat-pill {
+    font-size: 0.8rem;
+    padding: 0.32rem 0.7rem;
+    border-radius: 999px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-pill strong { color: var(--text); font-weight: 600; margin-right: 0.3rem; }
+  .stat-pill.active { background: rgba(96,165,250,0.12); border-color: rgba(96,165,250,0.3); color: var(--accent); }
+  .stat-pill.active strong { color: #93c5fd; }
+  .stat-pill.subtle { background: transparent; border-color: transparent; color: var(--text-3); margin-left: auto; }
+  .inbox-hero { margin-top: 1rem; }
+  .inbox-hero h2 { font-size: 13px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 0.8rem 0; font-weight: 600; }
+  .inbox-hero h2 .count { color: var(--accent); margin-left: 0.4rem; font-variant-numeric: tabular-nums; }
+  #inbox-cards, .section-cards { display: grid; gap: 0.6rem; }
+  .action-card {
+    background: var(--bg-1);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 0.85rem 1rem 0.75rem 1rem;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .action-card.tier-T1 { border-left-color: #ef4444; }
+  .action-card.tier-T2 { border-left-color: var(--green); }
+  .action-card.tier-T3 { border-left-color: var(--accent); }
+  .action-card.is-new { background: linear-gradient(180deg, rgba(251,191,36,0.04), var(--bg-1) 30%); }
+  .action-card:hover { border-color: rgba(96,165,250,0.4); }
+  .ac-row1 {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .ac-fit {
+    font-size: 1.1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    min-width: 2.2rem;
+    color: var(--text);
+  }
+  .ac-fit.f9, .ac-fit.f10 { color: var(--green); }
+  .ac-fit.f7, .ac-fit.f8 { color: var(--accent); }
+  .ac-fit.f5, .ac-fit.f6 { color: var(--yellow); }
+  .ac-company { font-weight: 600; color: var(--text); font-size: 0.95rem; }
+  .ac-role { color: var(--text-2); font-size: 0.85rem; }
+  .ac-meta { color: var(--text-3); font-size: 0.75rem; margin-left: auto; }
+  .ac-row2 {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    margin-top: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .completeness-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.7rem;
+    padding: 0.18rem 0.5rem;
+    border-radius: 4px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: var(--bg-3);
+    color: var(--text-3);
+    cursor: help;
+  }
+  .completeness-pill.dim { opacity: 0.5; }
+  .completeness-pill.has-net { background: rgba(239,68,68,0.15); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
+  .completeness-pill.has-action { background: rgba(251,191,36,0.15); color: #fcd34d; border-color: rgba(251,191,36,0.3); }
+  .completeness-pill.has-draft { background: rgba(96,165,250,0.15); color: #93c5fd; border-color: rgba(96,165,250,0.3); }
+  .ac-body {
+    margin-top: 0.6rem;
+    padding: 0.55rem 0.7rem;
+    background: rgba(15,23,42,0.4);
+    border-radius: 4px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+  .ac-body .net { color: #fca5a5; margin-bottom: 0.3rem; }
+  .ac-body .action { color: #fcd34d; }
+  .ac-body .empty-hint { color: var(--text-3); font-style: italic; }
+  .ac-actions {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    margin-top: 0.65rem;
+    flex-wrap: wrap;
+  }
+  .btn-open {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    padding: 0.32rem 0.7rem;
+    background: rgba(74,222,128,0.12);
+    border: 1px solid rgba(74,222,128,0.3);
+    border-radius: 4px;
+    color: #86efac;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .btn-open:hover { background: rgba(74,222,128,0.22); text-decoration: none; }
+  .btn-copy {
+    padding: 0.32rem 0.7rem;
+    background: rgba(96,165,250,0.12);
+    border: 1px solid rgba(96,165,250,0.3);
+    border-radius: 4px;
+    color: #93c5fd;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-copy:hover { background: rgba(96,165,250,0.22); }
+  .btn-expand {
+    padding: 0.32rem 0.7rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text-3);
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-family: inherit;
+    margin-left: auto;
+  }
+  .btn-expand:hover { color: var(--text); border-color: var(--text-3); }
+  .ac-expanded {
+    margin-top: 0.7rem;
+    padding: 0.8rem 0.9rem;
+    background: rgba(15,23,42,0.6);
+    border-radius: 4px;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+    line-height: 1.55;
+  }
+  .ac-expanded[hidden] { display: none; }
+  .ac-expanded .label {
+    display: block;
+    font-size: 0.62rem;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.2rem;
+    font-weight: 600;
+  }
+  .ac-expanded .block { margin-bottom: 0.7rem; }
+  .ac-expanded .block:last-child { margin-bottom: 0; }
+  .ac-expanded .draft-text {
+    background: rgba(0,0,0,0.4);
+    padding: 0.7rem 0.85rem;
+    border-radius: 3px;
+    font-family: 'SF Mono','Consolas',monospace;
+    font-size: 0.78rem;
+    white-space: pre-wrap;
+    color: #cbd5e1;
+    margin-top: 0.3rem;
+  }
+  details.collapsible {
+    margin-top: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-1);
+  }
+  details.collapsible > summary {
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: var(--text-2);
+    font-weight: 500;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  details.collapsible > summary::-webkit-details-marker { display: none; }
+  details.collapsible > summary::before {
+    content: '▸';
+    color: var(--text-3);
+    font-size: 0.7rem;
+    transition: transform 0.15s;
+  }
+  details.collapsible[open] > summary::before { transform: rotate(90deg); }
+  details.collapsible > summary:hover { color: var(--text); background: var(--bg-2); border-radius: 6px; }
+  details.collapsible > summary .count {
+    margin-left: auto;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8rem;
+  }
+  details.collapsible .section-cards,
+  details.collapsible .advanced-body {
+    padding: 0.5rem 1rem 1rem 1rem;
+  }
+  .empty-hint {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 0.85rem;
+    background: var(--bg-1);
+    border-radius: 6px;
+    border: 1px dashed var(--border);
+  }
+  .empty-hint .big { font-size: 1.1rem; color: var(--text-2); margin-bottom: 0.3rem; }
+  /* small action-card variant for collapsed sections */
+  details.collapsible .action-card {
+    padding: 0.6rem 0.85rem;
+  }
+  details.collapsible .action-card .ac-body { font-size: 0.78rem; padding: 0.4rem 0.6rem; }
+  /* ===== Dashboard (master/detail) layout — 2026-05-19 ===== */
+  body.dashboard-mode { overflow: hidden; height: 100vh; }
+  body.dashboard-mode header { padding: 0.5rem 1rem; }
+  body.dashboard-mode header h1 { font-size: 0.85rem; }
+  .dashboard {
+    display: grid;
+    grid-template-columns: minmax(380px, 38%) 1fr;
+    height: calc(100vh - 56px);
+    background: var(--bg);
+    overflow: hidden;
+  }
+  .list-pane {
+    background: var(--bg-1);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .list-tabs {
+    display: flex;
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .list-tab {
+    flex: 1;
+    padding: 0.7rem 0.4rem;
+    cursor: pointer;
+    font-size: 0.75rem;
+    color: var(--text-3);
+    text-align: center;
+    border-bottom: 2px solid transparent;
+    user-select: none;
+    font-weight: 500;
+    transition: background 0.1s, color 0.1s;
+  }
+  .list-tab:hover { background: var(--bg-3); color: var(--text-2); }
+  .list-tab.active {
+    color: var(--text);
+    background: var(--bg-1);
+    border-bottom-color: var(--accent);
+  }
+  .list-tab .num {
+    margin-left: 0.2rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-3);
+    font-size: 0.72rem;
+  }
+  .list-tab.active .num { color: var(--accent); }
+  .list-rows {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+    outline: none;
+  }
+  .list-rows::-webkit-scrollbar { width: 8px; }
+  .list-rows::-webkit-scrollbar-track { background: var(--bg-1); }
+  .list-rows::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 4px; }
+  .list-row {
+    display: grid;
+    grid-template-columns: 36px 1fr auto;
+    gap: 0.5rem;
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    align-items: start;
+    border-left: 3px solid transparent;
+    transition: background 0.08s;
+  }
+  .list-row:hover { background: var(--bg-2); }
+  .list-row.selected {
+    background: rgba(96,165,250,0.10);
+    border-left-color: var(--accent);
+  }
+  .list-row.is-new { background: linear-gradient(90deg, rgba(251,191,36,0.04), transparent 30%); }
+  .list-row.is-new.selected { background: rgba(96,165,250,0.10); }
+  .lr-fit {
+    font-size: 1rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    line-height: 1.1;
+  }
+  .lr-fit.f9, .lr-fit.f10 { color: var(--green); }
+  .lr-fit.f7, .lr-fit.f8 { color: var(--accent); }
+  .lr-fit.f5, .lr-fit.f6 { color: var(--yellow); }
+  .lr-main { min-width: 0; }
+  .lr-co {
+    font-weight: 600;
+    color: var(--text);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lr-role {
+    color: var(--text-2);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 0.1rem;
+  }
+  .lr-bottom {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    margin-top: 0.3rem;
+    font-size: 0.7rem;
+  }
+  .lr-tier {
+    padding: 0.05rem 0.35rem;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 0.65rem;
+  }
+  .lr-tier.T1 { background: rgba(239,68,68,0.18); color: #fca5a5; }
+  .lr-tier.T2 { background: rgba(74,222,128,0.18); color: #86efac; }
+  .lr-tier.T3 { background: rgba(96,165,250,0.15); color: #93c5fd; }
+  .lr-action {
+    padding: 0.1rem 0.45rem;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+  .lr-action.T1 { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+  .lr-action.T2 { background: rgba(74,222,128,0.18); color: #86efac; border: 1px solid rgba(74,222,128,0.3); }
+  .lr-action.T3 { background: rgba(96,165,250,0.15); color: #93c5fd; border: 1px solid rgba(96,165,250,0.3); }
+  .lr-reason {
+    font-size: 0.62rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 3px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    cursor: help;
+  }
+  .lr-reason.reason-fit { background: rgba(251,191,36,0.15); color: #fcd34d; border-color: rgba(251,191,36,0.35); }
+  .lr-reason.reason-network { background: rgba(239,68,68,0.12); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
+  .lr-reason.reason-draft { background: rgba(96,165,250,0.12); color: #93c5fd; border-color: rgba(96,165,250,0.3); }
+  .lr-reason.reason-founding { background: rgba(74,222,128,0.12); color: #86efac; border-color: rgba(74,222,128,0.3); }
+  .lr-pills { color: var(--text-3); letter-spacing: 0.05em; font-size: 0.75rem; }
+  .lr-pills .on { opacity: 1; }
+  .lr-pills .off { opacity: 0.25; }
+  .lr-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.2rem;
+    font-size: 0.7rem;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .lr-posted { font-weight: 500; }
+  .lr-posted.fresh { color: var(--green); }
+  .lr-posted.recent { color: var(--accent); }
+  .lr-posted.old { color: var(--text-3); }
+  .lr-mark-badge {
+    font-size: 0.62rem;
+    padding: 0.05rem 0.3rem;
+    border-radius: 3px;
+  }
+  .lr-mark-badge.sent { color: #86efac; background: rgba(74,222,128,0.12); }
+  .lr-mark-badge.dropped { color: var(--text-3); background: rgba(148,163,184,0.10); }
+  .list-empty {
+    padding: 3rem 1.5rem;
+    text-align: center;
+    color: var(--text-3);
+    font-size: 0.85rem;
+  }
+  /* Detail pane */
+  .detail-pane {
+    overflow-y: auto;
+    padding: 1.25rem 1.5rem 3rem 1.5rem;
+    min-height: 0;
+  }
+  .detail-pane::-webkit-scrollbar { width: 8px; }
+  .detail-pane::-webkit-scrollbar-track { background: var(--bg); }
+  .detail-pane::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 4px; }
+  .detail-empty {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-3);
+    font-size: 0.95rem;
+    text-align: center;
+    padding: 2rem;
+  }
+  .detail-empty .big { font-size: 2rem; margin-bottom: 0.6rem; }
+  .detail-empty .hint { font-size: 0.8rem; max-width: 380px; line-height: 1.7; margin-top: 0.6rem; }
+  .detail-empty kbd {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    font-family: 'SF Mono','Consolas',monospace;
+    font-size: 0.72rem;
+    color: var(--text-2);
+    margin: 0 0.15rem;
+  }
+  .detail-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.7rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.4rem;
+  }
+  .detail-fit {
+    font-size: 1.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .detail-fit.f9, .detail-fit.f10 { color: var(--green); }
+  .detail-fit.f7, .detail-fit.f8 { color: var(--accent); }
+  .detail-fit.f5, .detail-fit.f6 { color: var(--yellow); }
+  .detail-co { font-size: 1.2rem; font-weight: 600; color: var(--text); }
+  .detail-role { color: var(--text-2); font-size: 1rem; }
+  .detail-meta {
+    display: flex;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    color: var(--text-3);
+    margin-bottom: 0.9rem;
+    align-items: center;
+  }
+  .detail-meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .detail-meta .posted-tag.fresh { color: var(--green); font-weight: 600; }
+  .detail-meta .posted-tag.recent { color: var(--accent); }
+  .detail-pills {
+    display: flex;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  .detail-section { margin-bottom: 1.1rem; }
+  .detail-section .label {
+    display: block;
+    font-size: 0.65rem;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+  }
+  .detail-section .content {
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: var(--text);
+  }
+  .detail-section.net .content { color: #fca5a5; }
+  .detail-section.action .content { color: #fcd34d; }
+  .detail-actions {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--border);
+    margin-top: 1rem;
+    flex-wrap: wrap;
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+    z-index: 5;
+  }
+  .detail-draft {
+    background: rgba(0,0,0,0.4);
+    padding: 0.85rem 1rem;
+    border-radius: 4px;
+    font-family: 'SF Mono','Consolas',monospace;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    color: #cbd5e1;
+    line-height: 1.55;
+    border: 1px solid rgba(96,165,250,0.2);
+  }
+  .keyhint {
+    background: var(--bg-3);
+    padding: 0.05rem 0.35rem;
+    border-radius: 3px;
+    font-family: 'SF Mono','Consolas',monospace;
+    font-size: 0.65rem;
+    color: var(--text-3);
+    margin-left: 0.3rem;
+    border: 1px solid var(--border);
+    font-weight: 500;
+  }
+  body.dashboard-mode main { display: none; }
+  @media (max-width: 760px) {
+    .dashboard { grid-template-columns: 1fr; }
+  }
+  .mark-flash.cloud-ok { color: #86efac; }
+  .mark-flash.cloud-fail { color: #fbbf24; }
+  .mark-flash.cloud-syncing { color: #93c5fd; }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>next-bet 收件箱 · <span id="today-date" style="color:var(--text-3);font-weight:500;"></span></h1>
+  <div class="pipeline-stats">
+    <span class="ps-item ps-top"><strong id="ps-top">0</strong> 最适合</span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item ps-ok"><strong id="ps-ok">0</strong> 还行</span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item ps-draft" title="Application 表单已抓取 + LLM 答好，详情面板可一键复制"><strong id="ps-draft">0</strong> 📋 草稿</span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item ps-sent"><strong id="ps-sent">0</strong> 已投</span>
+    <span class="ps-sep">·</span>
+    <span class="ps-item ps-await"><strong id="ps-await">0</strong> 等回复</span>
+    <span class="ps-sep ps-spacer">·</span>
+    <span class="ps-item ps-fresh subtle" title="过去 24h Haiku 评过分的岗位 (cron + 本机)"><strong id="ps-fresh">0</strong> 24h 跑过</span>
+    <span class="ps-item subtle">最近 run <span id="last-update">—</span></span>
+  </div>
+</header>
+<div class="dashboard" id="dashboard">
+  <aside class="list-pane">
+    <nav class="list-tabs" id="list-tabs">
+      <div class="list-tab active" data-bucket="top" title="nb 觉得最适合你的 (Opus fit≥8) (按 1)">🌟 最适合<span class="num" id="tabnum-top">0</span></div>
+      <div class="list-tab" data-bucket="ok" title="还行的 (Opus fit 6-7)，边缘要看 (按 2)">📦 还行<span class="num" id="tabnum-ok">0</span></div>
+      <div class="list-tab" data-bucket="sent" title="标了已投的 (按 3)">✅ 已投递<span class="num" id="tabnum-sent">0</span></div>
+      <div class="list-tab" data-bucket="awaiting" title="投了超过 7 天没收到回复，该 follow up (按 4)">⏳ 等回复<span class="num" id="tabnum-awaiting">0</span></div>
+    </nav>
+    <div class="list-filters" id="list-filters">
+      <div class="lf-row">
+        <span class="lf-label">地区</span>
+        <span class="lf-chip active" data-filter="region" data-value="all">全部 <span class="lf-n" id="lfn-region-all">0</span></span>
+        <span class="lf-chip" data-filter="region" data-value="la">LA <span class="lf-n" id="lfn-region-la">0</span></span>
+        <span class="lf-chip" data-filter="region" data-value="sf">SF <span class="lf-n" id="lfn-region-sf">0</span></span>
+        <span class="lf-chip" data-filter="region" data-value="remote">Remote <span class="lf-n" id="lfn-region-remote">0</span></span>
+        <span class="lf-chip" data-filter="region" data-value="other">其他 <span class="lf-n" id="lfn-region-other">0</span></span>
+      </div>
+      <div class="lf-row">
+        <span class="lf-label">时间</span>
+        <span class="lf-chip active" data-filter="age" data-value="all">全部</span>
+        <span class="lf-chip" data-filter="age" data-value="7">7d</span>
+        <span class="lf-chip" data-filter="age" data-value="14">14d</span>
+        <span class="lf-chip" data-filter="age" data-value="30">30d</span>
+      </div>
+      <div class="lf-row">
+        <span class="lf-label">Fit</span>
+        <span class="lf-chip active" data-filter="fit" data-value="all">全部</span>
+        <span class="lf-chip" data-filter="fit" data-value="7">≥7</span>
+        <span class="lf-chip" data-filter="fit" data-value="8">≥8</span>
+      </div>
+      <div class="lf-row">
+        <span class="lf-label">状态</span>
+        <span class="lf-chip active" data-filter="signal" data-value="all">全部</span>
+        <span class="lf-chip" data-filter="signal" data-value="draft" title="只看 application 表单草稿已抓的">📋 有草稿 <span class="lf-n" id="lfn-signal-draft">0</span></span>
+        <span class="lf-chip" data-filter="signal" data-value="network" title="只看 Opus 挖到 warm-intro 网络的">🎯 有网络 <span class="lf-n" id="lfn-signal-network">0</span></span>
+      </div>
+    </div>
+    <div class="list-rows" id="list-rows" tabindex="0"></div>
+  </aside>
+  <section class="detail-pane" id="detail-pane">
+    <div class="detail-empty">
+      <div class="big">📋</div>
+      <div>选一条岗位看详情</div>
+      <div class="hint">
+        左边列表点击 / 键盘 <kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>j</kbd><kbd>k</kbd> 移动选中。<br/>
+        <kbd>Enter</kbd> 打开 JD · <kbd>m</kbd> 标已投 · <kbd>x</kbd> 跳过 · <kbd>1</kbd>-<kbd>4</kbd> 切换 tab。
+      </div>
+    </div>
+  </section>
+</div>
+<main>
+  <details class="collapsible advanced-toggle">
+    <summary>📋 完整表格 + 高级筛选 (power user / 漏网之鱼用) — <span class="count" id="advanced-count">0</span> 行</summary>
+    <div class="advanced-body">
+<div class="filters">
+  <div class="quick-tabs">
+    <span class="quick-tab" data-tab-tier="">📋 All <span class="count" id="qt-count-all">0</span></span>
+    <span class="quick-tab" data-tab-tier="T1">🎯 重点 <span class="count" id="qt-count-T1">0</span></span>
+    <span class="quick-tab" data-tab-tier="T2">✉️ 直发 <span class="count" id="qt-count-T2">0</span></span>
+    <span class="quick-tab" data-tab-tier="T3">📦 批量 <span class="count" id="qt-count-T3">0</span></span>
+    <span class="quick-tab" data-tab-tier="new">🆕 48h 内 <span class="count" id="qt-count-new">0</span></span>
+    <span class="quick-tab" data-tab-tier="applied">✅ 已投递 <span class="count" id="qt-count-applied">0</span></span>
+  </div>
+  <input type="search" id="search" placeholder="Search company / role / sector / reason..." />
+  <select id="track">
+    <option value="">All tracks</option>
+    <option value="operator">Operator</option>
+    <option value="founder">Founder</option>
+    <option value="unclear">Unclear</option>
+  </select>
+  <select id="status">
+    <option value="">All status</option>
+    <option value="scored">New</option>
+    <option value="digested">Seen</option>
+    <option value="queued">Queued</option>
+    <option value="drafted">Drafted</option>
+    <option value="sent">Sent</option>
+    <option value="dropped">Dropped</option>
+  </select>
+  <select id="source">
+    <option value="">All sources</option>
+  </select>
+  <select id="region">
+    <option value="">All CA</option>
+    <option value="bay">SF / Bay Area</option>
+    <option value="la">LA / Southern CA</option>
+    <option value="sd">San Diego</option>
+    <option value="remote">Remote-friendly</option>
+  </select>
+  <select id="recency">
+    <option value="default" selected>Hide stale (&gt;90d ATS)</option>
+    <option value="">All ages (incl. stale)</option>
+    <option value="3">Posted ≤ 3 days</option>
+    <option value="7">≤ 7 days</option>
+    <option value="14">≤ 14 days</option>
+    <option value="30">≤ 30 days</option>
+  </select>
+  <select id="min-score">
+    <option value="5">Score ≥ 5</option>
+    <option value="6">≥ 6</option>
+    <option value="7" selected>≥ 7</option>
+    <option value="8">≥ 8</option>
+    <option value="9">≥ 9</option>
+  </select>
+  <select id="visa">
+    <option value="hide_dealbreaker" selected>Hide visa dealbreakers</option>
+    <option value="">Show all (incl. defense/clearance)</option>
+    <option value="explicitly_friendly">Only explicitly visa-friendly</option>
+  </select>
+  <select id="cc-filter">
+    <option value="hide_skip_visa" selected>Active picks (hide skip/visa)</option>
+    <option value="">All (incl. skip/visa_block)</option>
+    <option value="analyzed">CC analyzed only</option>
+    <option value="not_analyzed">Not yet CC analyzed</option>
+    <option value="T1">Tier T1: 重点（需手动联系）</option>
+    <option value="T2">Tier T2: 直发（草稿已写好）</option>
+    <option value="T3">Tier T3: 批量提交</option>
+    <option value="T4">Tier T4: 跳过 (skip / visa block)</option>
+    <option value="skip_visa">CC verdict: skip / visa_block (only)</option>
+  </select>
+  <span class="filter-meta">Showing <strong id="showing-count">0</strong></span>
+</div>
+<table>
+  <thead>
+    <tr>
+      <th class="col-score sortable sort-active" data-sort="effective_score" data-default-dir="desc">Score ↓</th>
+      <th class="col-company">Company</th>
+      <th class="col-role">Role</th>
+      <th class="col-sector">Sector</th>
+      <th class="col-location">Location</th>
+      <th class="col-stage">Stage</th>
+      <th class="col-source">Source</th>
+      <th class="col-time sortable" data-sort="posted_at" data-default-dir="desc">Posted</th>
+      <th class="col-time sortable" data-sort="scored_at" data-default-dir="desc">Found</th>
+    </tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+<div id="empty" class="empty" style="display:none">No opportunities match the current filters.</div>
+    </div><!-- .advanced-body -->
+  </details>
+</main>
+<script>
+const DATA = __DATA__;
+const META = __META__;
+
+document.getElementById('last-update').textContent = META.generated_at;
+// Date header in PT
+(function setTodayDate() {
+  const opts = { weekday: 'short', month: 'numeric', day: 'numeric', timeZone: 'America/Los_Angeles' };
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('zh-CN', opts);
+})();
+// Compatibility shims — original stat strong elements were removed from the DOM
+// in the inbox redesign but render() still writes to them. Create hidden nodes so
+// the old code paths don't NPE.
+['total-count','surfaced-count','ca-count','sources','showing-count'].forEach(id => {
+  if (!document.getElementById(id)) {
+    const s = document.createElement('span'); s.id = id; s.hidden = true; document.body.appendChild(s);
+  }
+});
+document.getElementById('total-count').textContent = META.total;
+document.getElementById('surfaced-count').textContent = META.surfaced;
+document.getElementById('ca-count').textContent = META.ca_passed;
+document.getElementById('sources').textContent = META.sources.join(', ');
+
+// Banner CC count (the element was removed in the tier UI redesign — guard for null)
+const ccAnalyzedCount = DATA.filter(r => r.cc_verdict).length;
+const ccCountEl = document.getElementById('cc-count');
+if (ccCountEl) ccCountEl.textContent = `${ccAnalyzedCount} roles (typically fit≥8)`;
+
+// Populate source filter
+const sources = [...new Set(DATA.map(r => r.source))].sort();
+const srcSelect = document.getElementById('source');
+sources.forEach(s => {
+  const opt = document.createElement('option');
+  opt.value = s;
+  opt.textContent = s;
+  srcSelect.appendChild(opt);
+});
+
+let sortKey = 'effective_score';
+let sortDir = 'desc';
+
+// Attach effective_score to each row: prefer CC's recalibrated fit when set,
+// fall back to display_score (Haiku + freshness bonus). This is what we sort by.
+DATA.forEach(r => {
+  r.effective_score = (r.cc_realistic_fit != null) ? r.cc_realistic_fit : (r.display_score ?? r.fit_score ?? 0);
+});
+
+// ----- Mark state (Supabase + DB + localStorage offline fallback) ----------
+// Three-tier resolution:
+//   1. Supabase `marks` table — single source of truth, syncs across devices
+//   2. DB.status (cron-snapshotted into the static HTML) — stale fallback if
+//      Supabase fetch fails on page load
+//   3. localStorage — offline fallback when Supabase write fails; also retains
+//      legacy entries from pre-Supabase era which we migrate on first connect
+//
+// Why three tiers: Vercel site is static (no backend), so without Supabase
+// the browser can't talk to the DB. Adding Supabase gives us live writes;
+// keeping localStorage means clicking "投了" still works if Supabase blips.
+const SUPABASE_URL = 'https://kjpsyeetyknhuselzcqi.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_KqhmJtgxzWVecjBQzLGFAw_ebxdBRBm';
+let supabaseClient = null;
+let REMOTE_MARKS = {};   // {opportunity_id: {status, marked_at, marked_by}}
+
+const MARK_KEY = 'next-bet-marks-v1';
+function readLocalMarks() {
+  try { return JSON.parse(localStorage.getItem(MARK_KEY) || '{}'); }
+  catch (e) { return {}; }
+}
+function writeLocalMarks(m) { localStorage.setItem(MARK_KEY, JSON.stringify(m)); }
+let LOCAL_MARKS = readLocalMarks();
+
+function getDeviceLabel() {
+  let label = localStorage.getItem('nb-device-label');
+  if (label) return label;
+  // Auto-assign based on first-seen — user can override in DevTools if wanted.
+  label = 'device-' + Math.random().toString(36).slice(2, 8);
+  localStorage.setItem('nb-device-label', label);
+  return label;
+}
+
+async function initSupabase() {
+  if (!window.supabase) {
+    console.warn('supabase-js CDN failed to load; running in localStorage-only mode');
+    return;
+  }
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  await fetchRemoteMarks();
+  await migrateLegacyLocalMarks();
+}
+
+async function fetchRemoteMarks() {
+  if (!supabaseClient) return;
+  try {
+    const { data, error } = await supabaseClient.from('marks').select('*');
+    if (error) throw error;
+    REMOTE_MARKS = {};
+    for (const m of data || []) REMOTE_MARKS[m.opportunity_id] = m;
+    console.log(`fetched ${Object.keys(REMOTE_MARKS).length} marks from supabase`);
+  } catch (e) {
+    console.warn('supabase fetch failed:', e);
+  }
+}
+
+// One-time migration: any localStorage marks not yet in supabase get pushed up.
+// This recovers home-laptop marks made before this feature shipped.
+async function migrateLegacyLocalMarks() {
+  if (!supabaseClient) return;
+  const toUpsert = [];
+  for (const [id, lm] of Object.entries(LOCAL_MARKS)) {
+    if (!REMOTE_MARKS[id]) {
+      toUpsert.push({
+        opportunity_id: parseInt(id),
+        status: lm.status,
+        marked_at: lm.at || new Date().toISOString(),
+        marked_by: 'legacy-localStorage'
+      });
+    }
+  }
+  if (!toUpsert.length) return;
+  try {
+    const { error } = await supabaseClient.from('marks').upsert(toUpsert);
+    if (error) throw error;
+    console.log(`migrated ${toUpsert.length} legacy marks to supabase`);
+    await fetchRemoteMarks();
+  } catch (e) {
+    console.warn('legacy mark migration failed:', e);
+  }
+}
+
+// Returns {status: 'sent'|'dropped', source, at} or null. Priority: cloud > db > local.
+function getMark(r) {
+  const remote = REMOTE_MARKS[r.id];
+  if (remote) return { status: remote.status, source: 'cloud', at: remote.marked_at };
+  if (r.status === 'sent') return { status: 'sent', source: 'db', at: r.sent_at };
+  if (r.status === 'dropped' || r.status === 'rejected') return { status: 'dropped', source: 'db', at: null };
+  const lm = LOCAL_MARKS[r.id];
+  if (lm) return { status: lm.status, source: 'local-offline', at: lm.at };
+  return null;
+}
+
+function markLocal(id, status) {
+  LOCAL_MARKS[id] = { status, at: new Date().toISOString() };
+  writeLocalMarks(LOCAL_MARKS);
+}
+function unmarkLocal(id) {
+  delete LOCAL_MARKS[id];
+  writeLocalMarks(LOCAL_MARKS);
+}
+function markRelTime(at) {
+  if (!at) return '';
+  const d = new Date(at);
+  if (isNaN(d.getTime())) return '';
+  const diff = (new Date() - d) / 1000;
+  if (diff < 3600) return Math.floor(diff/60) + 'm 前';
+  if (diff < 86400) return Math.floor(diff/3600) + 'h 前';
+  return Math.floor(diff/86400) + 'd 前';
+}
+
+function rerenderAll() {
+  renderDashboard(); renderInbox(); renderTierSections(); render(); updateTabCounts();
+}
+
+function setFlash(ev, text, cls) {
+  const flash = ev.currentTarget.parentElement.querySelector('.mark-flash');
+  if (!flash) return;
+  flash.textContent = text;
+  flash.className = 'mark-flash show ' + (cls || '');
+  setTimeout(() => flash.classList.remove('show'), 2200);
+}
+
+// Optimistically updates local state + supabase. localStorage is kept in sync
+// as offline fallback (in case supabase is unreachable on next page load).
+window.markAndCopy = async function(id, status, ev) {
+  ev.stopPropagation();
+  const now = new Date().toISOString();
+  REMOTE_MARKS[id] = { opportunity_id: id, status, marked_at: now, marked_by: getDeviceLabel() };
+  markLocal(id, status);
+  rerenderAll();
+  setFlash(ev, status === 'sent' ? '☁ 同步中…' : '☁ 同步中…', 'cloud-syncing');
+
+  if (!supabaseClient) {
+    setFlash(ev, '⚠ 仅本机（云端未连接）', 'cloud-fail');
+    return;
+  }
+  try {
+    const { error } = await supabaseClient.from('marks').upsert({
+      opportunity_id: parseInt(id),
+      status,
+      marked_at: now,
+      marked_by: getDeviceLabel()
+    });
+    if (error) throw error;
+    setFlash(ev, status === 'sent' ? '✅ 已投（跨设备同步）' : '✗ 已跳过（跨设备同步）', 'cloud-ok');
+  } catch (e) {
+    console.error('supabase upsert failed', e);
+    setFlash(ev, '⚠ 仅本机（云端写失败）', 'cloud-fail');
+  }
+};
+
+window.unmark = async function(id, ev) {
+  ev.stopPropagation();
+  delete REMOTE_MARKS[id];
+  unmarkLocal(id);
+  rerenderAll();
+
+  if (!supabaseClient) return;
+  try {
+    const { error } = await supabaseClient.from('marks').delete().eq('opportunity_id', parseInt(id));
+    if (error) throw error;
+  } catch (e) {
+    console.error('supabase delete failed', e);
+  }
+};
+
+function markBadge(m) {
+  if (!m) return '';
+  const label = m.status === 'sent' ? `✅ 投了` : `✗ 跳过`;
+  const when = m.at ? ` <span class="src">${markRelTime(m.at)}${m.source === 'local' ? ' · 本机' : ''}</span>` : '';
+  return `<span class="marked-badge ${m.status}">${label}${when}</span>`;
+}
+function markButtons(id) {
+  return `<span class="row-actions">
+    <span class="mark-btn sent" onclick="markAndCopy(${id}, 'sent', event)" title="标记已投递 + 复制 mark 命令">✓ 投了</span>
+    <span class="mark-btn drop" onclick="markAndCopy(${id}, 'dropped', event)" title="跳过这个，从主列表隐藏 + 复制 mark 命令">✗ 跳过</span>
+    <span class="mark-flash"></span>
+  </span>`;
+}
+// ---------------------------------------------------------------------------
+
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function formatTime(t) {
+  if (!t) return '';
+  const d = new Date(String(t).replace(' ', 'T') + (String(t).endsWith('Z') ? '' : 'Z'));
+  if (isNaN(d.getTime())) return escapeHtml(t);
+  const now = new Date();
+  const diff = (now - d) / 1000;
+  if (diff < 60) return 'now';
+  if (diff < 3600) return Math.floor(diff / 60) + 'm';
+  if (diff < 86400) return Math.floor(diff / 3600) + 'h';
+  if (diff < 86400 * 7) return Math.floor(diff / 86400) + 'd';
+  return d.toLocaleDateString('en-CA', {timeZone: 'America/Los_Angeles'});
+}
+
+function formatFull(t) {
+  if (!t) return 'unknown';
+  const d = new Date(String(t).replace(' ', 'T') + (String(t).endsWith('Z') ? '' : 'Z'));
+  if (isNaN(d.getTime())) return String(t);
+  return d.toLocaleString('en-CA', {
+    timeZone: 'America/Los_Angeles',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+    timeZoneName: 'short',
+  });
+}
+
+function isRecent(t) {
+  if (!t) return false;
+  const d = new Date(String(t).replace(' ', 'T') + (String(t).endsWith('Z') ? '' : 'Z'));
+  return (new Date() - d) < 86400 * 1000;  // < 24h
+}
+
+function channelPill(ch) {
+  // ch is a string like "ats_apply" / "email:foo@bar.com" / "founder_twitter:@handle" / "founder_linkedin" / "hn_thread_reply"
+  if (!ch) return '';
+  const s = String(ch);
+  if (s.startsWith('email:')) {
+    const addr = s.slice(6);
+    return `<a class="chan-pill email" href="mailto:${escapeHtml(addr)}">📧 ${escapeHtml(addr)}</a>`;
+  }
+  if (s.startsWith('founder_twitter:')) {
+    const h = s.slice(16).replace(/^@/, '');
+    return `<a class="chan-pill twitter" href="https://twitter.com/${escapeHtml(h)}" target="_blank" rel="noopener">🐦 @${escapeHtml(h)}</a>`;
+  }
+  if (s === 'founder_linkedin' || s.startsWith('founder_linkedin:')) {
+    return `<span class="chan-pill linkedin">💼 LinkedIn</span>`;
+  }
+  if (s === 'ats_apply') {
+    return `<span class="chan-pill ats">📋 ATS apply</span>`;
+  }
+  if (s === 'hn_thread_reply') {
+    return `<span class="chan-pill hn">💬 HN reply</span>`;
+  }
+  return `<span class="chan-pill">${escapeHtml(s)}</span>`;
+}
+
+function linkedinSearchUrl(company, who) {
+  const q = encodeURIComponent(`${company || ''} ${who || ''}`.trim());
+  return `https://www.linkedin.com/search/results/people/?keywords=${q}`;
+}
+
+function renderIntel(r) {
+  const has = (x) => x != null && x !== '';
+  const hasIntel = has(r.why_now_hook) || has(r.suggested_play)
+    || has(r.company_momentum) || (r.reachable_channels && r.reachable_channels.length)
+    || has(r.founder_name) || has(r.contact_email);
+  if (!hasIntel) return '';
+
+  const rows = [];
+
+  if (has(r.why_now_hook)) {
+    rows.push(`<div class="intel-row hook"><span class="label">Why now</span>${escapeHtml(r.why_now_hook)}</div>`);
+  }
+  if (has(r.company_momentum)) {
+    rows.push(`<div class="intel-row"><span class="label">Momentum</span>${escapeHtml(r.company_momentum)}</div>`);
+  }
+  if (has(r.founder_name)) {
+    const liUrl = linkedinSearchUrl(r.company_name, r.founder_name);
+    rows.push(`<div class="intel-row"><span class="label">Contact</span>${escapeHtml(r.founder_name)} <a href="${liUrl}" target="_blank" rel="noopener" style="font-size:0.7rem;opacity:0.7">[LinkedIn search]</a></div>`);
+  } else if (r.company_name) {
+    // Fallback: even without a named contact, expose LinkedIn people-search at the company
+    const liUrl = linkedinSearchUrl(r.company_name, 'founder hiring manager');
+    rows.push(`<div class="intel-row"><span class="label">Contact</span><a href="${liUrl}" target="_blank" rel="noopener" style="opacity:0.7">Search LinkedIn at ${escapeHtml(r.company_name)}</a></div>`);
+  }
+  if (r.reachable_channels && r.reachable_channels.length) {
+    const pills = r.reachable_channels.map(channelPill).join('');
+    rows.push(`<div class="intel-row"><span class="label">Channels</span>${pills}</div>`);
+  }
+
+  return `<div class="intel">${rows.join('')}</div>`;
+}
+
+const SPEC_LABEL = {
+  custom_role: { label: '定制岗', tip: 'JD 是为这一个具体岗位写的，公司认真在招（信号好）' },
+  templated:   { label: '模板',   tip: '标准模板 JD，可能复制粘贴（中性）' },
+  generic:     { label: '通用',   tip: '大杂烩 JD，"做点这做点那"（信号差）' },
+};
+
+const VISA_LABEL = {
+  defense:              { label: '🚫 国防', tip: '国防/军工/情报承包商 — CPT/H1B 基本无门' },
+  citizenship_required: { label: '🚫 仅 US 公民', tip: 'JD 明说 "must be US citizen"' },
+  clearance_required:   { label: '🚫 需 security clearance', tip: 'JD 要 Secret/TS/SCI 等清密资格' },
+  explicitly_friendly:  { label: '✓ 明示 sponsor', tip: 'JD 明说支持 H1B/OPT/visa sponsorship（罕见，值得优先）' },
+  // 'unclear' is default; no badge shown
+};
+
+const DEALBREAKER_VISA = new Set(['defense', 'citizenship_required', 'clearance_required']);
+
+function playType(r) {
+  // Rule-based: what action should the user take?
+  //   精修 (jingxiu) = high-effort: research + custom cover + DM hiring manager / founder
+  //   直投 (zhitou)  = low-effort: one-click ATS apply + templated cover letter
+  const score = r.display_score ?? r.fit_score ?? 0;
+  const src = r.source || '';
+  // HN founders / YC companies always need precision (no ATS form to click)
+  if (src === 'hn_whos_hiring' || src === 'hn_jobs' || src === 'yc_companies') {
+    return score >= 6 ? 'jingxiu' : null;
+  }
+  // ATS / BuiltIn: split by score
+  if (score >= 8) return 'jingxiu';
+  if (score >= 6) return 'zhitou';
+  return null;
+}
+
+const PLAY_LABEL = {
+  jingxiu: { label: '🎯 精修', tip: '研究公司 + custom cover letter + 找 HM/founder DM。值得花 1-2 小时。' },
+  zhitou:  { label: '⚡ 直投', tip: '一键 ATS apply + 模板 cover letter。5 分钟搞定，量取胜。' },
+};
+
+const CC_VERDICT_LABEL = {
+  jingxiu:     '🎯 重点 (CC)',
+  zhitou:      '⚡ 直发 (CC)',
+  stretch:     '⚠️ Stretch (CC)',
+  skip:        '⏭️ Skip (CC)',
+  visa_block:  '🚫 Visa block (CC)',
+};
+
+const TIER_LABEL = {
+  T1: { icon: '🎯', name: '重点联系', desc: '需手动 — 校友 / 网络互联 / 高优先级' },
+  T2: { icon: '✉️', name: '直发', desc: 'CC 已写好 cover letter，复制粘贴 10 分钟' },
+  T3: { icon: '📦', name: '批量提交', desc: 'Generic 模板已写好，周末批量投' },
+  T4: { icon: '⏭️', name: '跳过', desc: 'skip / visa block / 不合' },
+};
+
+function isNew(r) {
+  if (!r.cc_analyzed_at) return false;
+  const d = new Date(String(r.cc_analyzed_at).replace(' ', 'T') + 'Z');
+  if (isNaN(d.getTime())) return false;
+  return (new Date() - d) < 48 * 3600 * 1000;  // 48h
+}
+
+function renderCC(r) {
+  if (!r.cc_verdict && !r.cc_tier) return '';
+  const verdict = r.cc_verdict;
+  const tier = r.cc_tier;
+  const label = verdict ? (CC_VERDICT_LABEL[verdict] || verdict) : '';
+  const fit = r.cc_realistic_fit;
+  const visa = r.cc_visa_check;
+  const seniority = r.cc_seniority_match;
+
+  let meta = '';
+  if (visa) {
+    const cls = visa === 'ok' ? 'visa-ok' : 'visa-block';
+    meta += `<span class="cc-meta-pill ${cls}">visa: ${escapeHtml(visa)}</span>`;
+  }
+  if (seniority) {
+    const cls = 'senior-' + seniority;
+    meta += `<span class="cc-meta-pill ${cls}">senior: ${escapeHtml(seniority)}</span>`;
+  }
+
+  const analyzedAt = r.cc_analyzed_at ? formatTime(r.cc_analyzed_at) : '';
+  const tierBadge = tier ? `<span class="tier-badge ${tier}">${TIER_LABEL[tier].icon} ${tier} ${TIER_LABEL[tier].name}</span>` : '';
+  const newBadge = isNew(r) ? '<span class="new-badge">新</span>' : '';
+  const netSignal = r.cc_network_signal ? `<div class="network-signal">🎯 网络信号: ${escapeHtml(r.cc_network_signal)}</div>` : '';
+  const actionSum = r.cc_action_summary ? `<div class="action-summary">→ ${escapeHtml(r.cc_action_summary)}</div>` : '';
+
+  let outreach = '';
+  if (r.cc_outreach_draft) {
+    const draftId = `draft-${r.id}`;
+    outreach = `<div class="outreach-toggle" onclick="document.getElementById('${draftId}').classList.toggle('open')">📋 展开 CC 写的 cover letter</div>
+      <div class="outreach-draft" id="${draftId}"><button class="copy-btn" onclick="event.stopPropagation(); navigator.clipboard.writeText(this.parentElement.innerText.replace(/^Copy\\n/,'').replace(/^复制\\n/,'')); this.innerText='已复制'; setTimeout(()=>this.innerText='复制',1500);">复制</button>${escapeHtml(r.cc_outreach_draft)}</div>`;
+  }
+  const applyLink = r.cc_apply_link ? `<a href="${escapeHtml(r.cc_apply_link)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;padding:3px 10px;background:rgba(74,222,128,0.15);border:1px solid rgba(74,222,128,0.3);border-radius:4px;font-size:11px;color:#86efac;text-decoration:none;">→ 直接申请链接</a>` : '';
+
+  return `<div class="cc-block">
+    <div class="cc-header">
+      <span class="cc-stamp">CC analysis</span>
+      ${tierBadge}${newBadge}
+      ${verdict ? `<span class="cc-verdict ${escapeHtml(verdict)}">${label}</span>` : ''}
+      ${fit != null ? `<span class="cc-fit">${Number(fit).toFixed(1).replace(/\.0$/, '')}</span>` : ''}
+      <span class="cc-meta-pills">${meta}</span>
+      ${analyzedAt ? `<span style="margin-left:auto;opacity:0.6">${analyzedAt}</span>` : ''}
+    </div>
+    ${netSignal}
+    ${actionSum}
+    ${r.cc_analysis ? `<div class="cc-analysis-text">${escapeHtml(r.cc_analysis)}</div>` : ''}
+    ${r.cc_next_action ? `<div class="cc-next"><span class="label">Next</span>${escapeHtml(r.cc_next_action)}</div>` : ''}
+    ${applyLink}
+    ${outreach}
+  </div>`;
+}
+
+// ---------- Inbox redesign (2026-05-19) ----------
+// Classify each Opus-analyzed row into one of: today, t3, stale, processed, hidden.
+function inboxBucket(r) {
+  if (getMark(r)) return 'processed';
+  if (!r.cc_tier || r.cc_tier === 'T4') return 'hidden';
+  if (r.cc_verdict === 'skip' || r.cc_verdict === 'visa_block') return 'hidden';
+  const analyzed = r.cc_analyzed_at ? new Date(String(r.cc_analyzed_at).replace(' ', 'T') + 'Z') : null;
+  const days = analyzed ? (Date.now() - analyzed) / 86400000 : 999;
+  if (r.cc_tier === 'T1') return days > 21 ? 'stale' : 'today';
+  if (r.cc_tier === 'T2') return days > 14 ? 'stale' : 'today';
+  if (r.cc_tier === 'T3') return days > 14 ? 'stale' : 't3';
+  return 'hidden';
+}
+
+function sortByActionability(a, b) {
+  // Combined sort: decayed score (fit penalized by posting age) breaks first.
+  // Then "is_new" (recently cc-analyzed by Opus), then raw analyzed_at.
+  const ad = decayedScore(a);
+  const bd = decayedScore(b);
+  if (Math.abs(ad - bd) > 0.01) return bd - ad;
+  const an = isNew(a) ? 1 : 0, bn = isNew(b) ? 1 : 0;
+  if (an !== bn) return bn - an;
+  const aa = a.cc_analyzed_at || '';
+  const ba = b.cc_analyzed_at || '';
+  return ba.localeCompare(aa);
+}
+
+function completenessPills(r) {
+  const hasNet = !!r.cc_network_signal;
+  const hasAction = !!r.cc_action_summary;
+  const hasDraft = !!r.cc_outreach_draft;
+  return `
+    <span class="completeness-pill ${hasNet ? 'has-net' : 'dim'}" title="${hasNet ? '🎯 Opus 挖到网络路径（校友/mutual/founder 关系）— 建议先 DM 再投' : 'Opus 没找到网络路径 — 盲投，靠简历说话'}">${hasNet ? '🎯 网络路径' : '⊘ 无网络'}</span>
+    <span class="completeness-pill ${hasAction ? 'has-action' : 'dim'}" title="${hasAction ? '📝 Opus 给了具体行动建议（一句话怎么投）' : '⊘ Opus 没给行动建议 — 你看 cc_analysis 自己判断'}">${hasAction ? '📝 行动 hint' : '⊘ 无 hint'}</span>
+    <span class="completeness-pill ${hasDraft ? 'has-draft' : 'dim'}" title="${hasDraft ? '📋 Opus 写好了 cover letter / DM 草稿 — 复制即用' : '⊘ 没草稿 — 你自己写 100 字'}">${hasDraft ? '📋 草稿就绪' : '⊘ 无草稿'}</span>
+  `;
+}
+
+function renderActionCard(r) {
+  const tier = r.cc_tier || '';
+  const fit = r.cc_realistic_fit ?? r.fit_score;
+  const fitDisplay = fit != null ? Number(fit).toFixed(1).replace(/\.0$/, '') : '?';
+  const fitFloor = Math.floor(fit || 0);
+  const company = escapeHtml(r.company_name || '?');
+  const role = escapeHtml(r.role_title || '?');
+  const loc = escapeHtml(r.role_location || '');
+  const stage = escapeHtml(r.company_stage || '');
+  const newB = isNew(r) ? '<span class="new-badge">新</span>' : '';
+  const tierBadge = tier && TIER_LABEL[tier] ? `<span class="tier-badge ${tier}">${TIER_LABEL[tier].icon} ${tier}</span>` : '';
+  const unknownDateB = !r.posted_at ? '<span class="unknown-date-badge" title="来源没给发布日期 — 可能 1 周前发的也可能半年前">📅 无日期</span>' : '';
+
+  const net = r.cc_network_signal ? `<div class="net">🎯 ${escapeHtml(r.cc_network_signal)}</div>` : '';
+  const action = r.cc_action_summary ? `<div class="action">→ ${escapeHtml(r.cc_action_summary)}</div>` : '';
+  const body = (net || action)
+    ? `<div class="ac-body">${net}${action}</div>`
+    : `<div class="ac-body"><span class="empty-hint">Opus 没填行动建议 — 展开看完整分析自己判断。</span></div>`;
+
+  const openUrl = r.cc_apply_link || r.source_url;
+  const openBtn = openUrl ? `<a href="${escapeHtml(openUrl)}" target="_blank" rel="noopener" class="btn-open" onclick="event.stopPropagation()">打开 JD ↗</a>` : '';
+
+  const draftBtn = r.cc_outreach_draft
+    ? `<button class="btn-copy" onclick="event.stopPropagation(); copyDraft(${r.id})">📋 复制草稿</button>`
+    : '';
+
+  const mk = getMark(r);
+  const markUI = mk
+    ? `${markBadge(mk)}<span class="unmark-link" onclick="unmark(${r.id}, event)" title="撤销标记">撤销</span>`
+    : markButtons(r.id);
+
+  const hasExpanded = r.cc_analysis || r.cc_next_action || r.cc_outreach_draft;
+  const expandBtn = hasExpanded
+    ? `<button class="btn-expand" onclick="event.stopPropagation(); toggleExpand(${r.id})" id="exp-btn-${r.id}">↓ 展开分析</button>`
+    : '';
+
+  const expanded = hasExpanded ? `
+    <div class="ac-expanded" id="exp-${r.id}" hidden>
+      ${r.cc_analysis ? `<div class="block"><span class="label">Opus 分析</span>${escapeHtml(r.cc_analysis)}</div>` : ''}
+      ${r.cc_next_action ? `<div class="block"><span class="label">Next action</span>${escapeHtml(r.cc_next_action)}</div>` : ''}
+      ${r.cc_outreach_draft ? `<div class="block"><span class="label">CC 写好的 cover letter / DM</span><div class="draft-text">${escapeHtml(r.cc_outreach_draft)}</div></div>` : ''}
+    </div>` : '';
+
+  const analyzedRel = r.cc_analyzed_at ? formatTime(r.cc_analyzed_at) : '';
+  const metaText = [loc, stage, analyzedRel ? `分析 ${analyzedRel} 前` : ''].filter(Boolean).join(' · ');
+
+  return `<div class="action-card tier-${tier}${isNew(r) ? ' is-new' : ''}" data-id="${r.id}">
+    <div class="ac-row1">
+      <span class="ac-fit f${fitFloor}">${fitDisplay}</span>
+      <span class="ac-company">${company}</span>
+      <span class="ac-role">· ${role}</span>
+      ${tierBadge}${newB}${unknownDateB}
+      <span class="ac-meta">${escapeHtml(metaText)}</span>
+    </div>
+    <div class="ac-row2">${completenessPills(r)}</div>
+    ${body}
+    <div class="ac-actions">${openBtn}${draftBtn}${markUI}${expandBtn}</div>
+    ${expanded}
+  </div>`;
+}
+
+window.toggleExpand = function(id) {
+  const el = document.getElementById('exp-' + id);
+  const btn = document.getElementById('exp-btn-' + id);
+  if (!el) return;
+  const wasHidden = el.hasAttribute('hidden');
+  if (wasHidden) { el.removeAttribute('hidden'); if (btn) btn.textContent = '↑ 收起'; }
+  else { el.setAttribute('hidden', ''); if (btn) btn.textContent = '↓ 展开分析'; }
+};
+
+window.copyDraft = function(id) {
+  const r = DATA.find(x => x.id === id);
+  if (!r || !r.cc_outreach_draft) return;
+  navigator.clipboard.writeText(r.cc_outreach_draft).catch(() => {});
+  // Quick visual feedback
+  const cards = document.querySelectorAll(`.action-card[data-id="${id}"] .btn-copy`);
+  cards.forEach(b => {
+    const orig = b.textContent;
+    b.textContent = '✓ 已复制';
+    setTimeout(() => { b.textContent = orig; }, 1500);
+  });
+};
+
+function renderInbox() {
+  // No-op when dashboard is active — dashboard owns the header stats now
+  if (document.body.classList.contains('dashboard-mode')) return;
+  const buckets = { today: [], t3: [], stale: [], processed: [] };
+  for (const r of DATA) {
+    const b = inboxBucket(r);
+    if (b === 'hidden') continue;
+    buckets[b].push(r);
+  }
+  for (const k of Object.keys(buckets)) buckets[k].sort(sortByActionability);
+
+  // Stats pills
+  const draftedN = buckets.today.filter(r => r.cc_outreach_draft).length;
+  const networkN = buckets.today.filter(r => r.cc_network_signal).length;
+  document.getElementById('stat-queue-n').textContent = buckets.today.length;
+  document.getElementById('stat-drafted-n').textContent = draftedN;
+  document.getElementById('stat-network-n').textContent = networkN;
+
+  // Render today's queue — cap at 10, overflow into a separate "近期未处理" bucket
+  const inboxEl = document.getElementById('inbox-cards');
+  const emptyEl = document.getElementById('inbox-empty');
+  const INBOX_CAP = 10;
+  const inboxTop = buckets.today.slice(0, INBOX_CAP);
+  const inboxOverflow = buckets.today.slice(INBOX_CAP);
+  document.getElementById('inbox-count').textContent = buckets.today.length;
+  if (buckets.today.length === 0) {
+    inboxEl.innerHTML = '';
+    emptyEl.hidden = false;
+  } else {
+    emptyEl.hidden = true;
+    inboxEl.innerHTML = inboxTop.map(renderActionCard).join('');
+  }
+  // Stash overflow into the "近期 backlog" collapsible (created on the fly if not present)
+  const recentEl = document.getElementById('recent-cards');
+  if (recentEl) {
+    recentEl.innerHTML = inboxOverflow.map(renderActionCard).join('');
+    const c = document.getElementById('recent-count');
+    if (c) c.textContent = inboxOverflow.length;
+    const sec = document.getElementById('recent-section');
+    if (sec) sec.style.display = inboxOverflow.length ? '' : 'none';
+  }
+
+  // Collapsed sections
+  document.getElementById('t3-cards').innerHTML = buckets.t3.map(renderActionCard).join('');
+  document.getElementById('stale-cards').innerHTML = buckets.stale.map(renderActionCard).join('');
+  document.getElementById('processed-cards').innerHTML = buckets.processed.map(renderActionCard).join('');
+  document.getElementById('t3-count').textContent = buckets.t3.length;
+  document.getElementById('stale-count').textContent = buckets.stale.length;
+  document.getElementById('processed-count').textContent = buckets.processed.length;
+  document.getElementById('advanced-count').textContent = DATA.length;
+}
+
+// ========== Dashboard (master/detail) — 2026-05-19 ==========
+function formatPosted(t) {
+  if (!t) return { rel: '无日期', cls: 'old', full: '无日期 (来源没给)', days: null };
+  const d = new Date(String(t).replace(' ', 'T') + (String(t).endsWith('Z') ? '' : 'Z'));
+  if (isNaN(d.getTime())) return { rel: '—', cls: 'old', full: String(t), days: null };
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  const full = d.toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  let rel, cls;
+  if (days < 0) { rel = full; cls = 'recent'; }
+  else if (days === 0) { rel = '今天'; cls = 'fresh'; }
+  else if (days <= 3) { rel = days + 'd'; cls = 'fresh'; }
+  else if (days <= 14) { rel = days + 'd'; cls = 'recent'; }
+  else if (days <= 60) { rel = days + 'd'; cls = 'old'; }
+  else if (days <= 365) { rel = Math.floor(days/30) + 'mo'; cls = 'old'; }
+  else { rel = Math.floor(days/365) + 'y'; cls = 'old'; }
+  return { rel, cls, full, days };
+}
+
+// Hard staleness gate — applies across all dashboard tabs. JDs older than this
+// are almost certainly filled or stale-and-forgotten. NULL posted_at items
+// (BuiltIn HTML scrape mostly) pass through; they're shown but sort last.
+const MAX_POSTED_AGE_DAYS = 60;
+function isStale(r) {
+  const p = formatPosted(r.posted_at);
+  return p.days !== null && p.days > MAX_POSTED_AGE_DAYS;
+}
+
+// Quality-stratified bucket logic (5/22 v3 — based on user feedback).
+// User wants two visible quality tiers — "best fit" vs "decent" — not one flat
+// queue. T1+T2 (Opus fit≥8) = 最适合. T3 (Opus fit 6-7) = 还行. T4/skip = hidden.
+// jingxiu/zhitou/stretch verdict ignored at UI level (it sub-tiers within a
+// tier in a way the user said doesn't change his action).
+// Buckets: top | ok | sent | awaiting | hidden
+function dashboardBucket(r) {
+  if (!r.cc_tier) return 'hidden';
+  if (r.cc_tier === 'T4' || r.cc_verdict === 'skip' || r.cc_verdict === 'visa_block') return 'hidden';
+  const mk = getMark(r);
+  if (mk && mk.status === 'dropped') return 'hidden';
+  if (mk && mk.status === 'sent') {
+    if (mk.at) {
+      const days = (Date.now() - new Date(mk.at).getTime()) / 86400000;
+      if (days >= 7) return 'awaiting';
+    }
+    return 'sent';
+  }
+  if (r.cc_tier === 'T3') return 'ok';
+  return 'top';  // T1 + T2 (Opus thinks fit >= 8)
+}
+
+function isLA(r) { return REGION_PATTERNS.la.test(r.role_location || ''); }
+function isSF(r) {
+  const loc = r.role_location || '';
+  return /\b(san francisco|\bsf\b|bay area|palo alto|mountain view|menlo park|sunnyvale|santa clara|cupertino|redwood city|san mateo|berkeley|oakland|south san francisco|peninsula)\b/i.test(loc);
+}
+function isRemote(r) {
+  const loc = r.role_location || '';
+  return /\b(remote|anywhere|distributed|work from home|wfh|us[- ]remote|remote[- ]first|fully remote)\b/i.test(loc);
+}
+function regionOf(r) {
+  if (isLA(r)) return 'la';
+  if (isSF(r)) return 'sf';
+  if (isRemote(r)) return 'remote';
+  return 'other';
+}
+
+// Action labels — replace T1/T2/T3 codes with verbs. The code says nothing;
+// the verb tells you what to do.
+const TIER_ACTION = {
+  T1: { label: '重点联系', icon: '🎯', hint: '手动 — warm intro / 定制 cover letter' },
+  T2: { label: '直接申请', icon: '⚡', hint: '草稿写好或几乎现成，10 分钟搞定' },
+  T3: { label: '批量投',   icon: '📦', hint: 'Generic 模板，周末一波投' },
+  T4: { label: '跳过',     icon: '⏭️', hint: 'Opus 觉得不合（visa/seniority/sector）' },
+};
+
+// FOUNDING_RX: roles where the posting age is misleading because the position
+// typically stays open for months at early-stage cos waiting for the right hire.
+const FOUNDING_RX = /\b(founding|chief of staff|cos\b|head of|forward deployed|fde|first .{0,15} hire|early .{0,15} hire)\b/i;
+const EARLY_STAGE_RX = /\b(pre[- ]?seed|seed|series[- ]a)\b/i;
+
+// Why is this item still in the dashboard? Returns a structured reason for the
+// surfacing-reason chip. For posted ≤14d, just returns "recent" (no chip needed).
+function surfacingReason(r) {
+  const posted = formatPosted(r.posted_at);
+  const ageDays = posted.days;
+  if (ageDays !== null && ageDays <= 14) return { key: 'recent', icon: '', label: '', cls: '' };
+  const realFit = r.cc_realistic_fit ?? r.fit_score ?? 0;
+  if (realFit >= 8.5) return { key: 'fit', icon: '🏆', label: 'Opus fit ' + realFit.toFixed(1).replace(/\.0$/,''), cls: 'reason-fit' };
+  if (r.cc_network_signal) return { key: 'network', icon: '🎯', label: '有网络', cls: 'reason-network' };
+  if (r.cc_outreach_draft) return { key: 'draft', icon: '📋', label: '草稿就绪', cls: 'reason-draft' };
+  const role = r.role_title || '';
+  const stage = r.company_stage || '';
+  if (FOUNDING_RX.test(role) && EARLY_STAGE_RX.test(stage)) return { key: 'founding', icon: '🌱', label: 'founding 角色', cls: 'reason-founding' };
+  return { key: 'none', icon: '', label: '', cls: '' };
+}
+
+const REASON_EXPLAIN = {
+  fit:      'Opus 复审给的 realistic_fit 高，年龄不重要——值得开看 JD 是否还在招。',
+  network:  'Opus 挖到 alumni / mutual / founder 关系，有 warm-intro 路径就值得绕过 ATS。',
+  draft:    '草稿现成，复制粘贴 5 分钟搞定，沉没成本低不亏。',
+  founding: 'founding / CoS / Head-of 类岗位，早期公司这种位长期开等对人，30d 也不算"老"。',
+};
+
+// Decay-adjusted score for sorting: penalizes old postings. Lose 0.05 fit / day
+// past 14d, capped at -3 (so a fit-9 post at 200d ago still beats fit-5).
+function decayedScore(r) {
+  const fit = r.cc_realistic_fit ?? r.fit_score ?? 0;
+  const posted = formatPosted(r.posted_at);
+  if (posted.days === null) return fit - 0.5;  // unknown date = mild penalty
+  if (posted.days <= 14) return fit;
+  const penalty = Math.min(3, (posted.days - 14) * 0.05);
+  return fit - penalty;
+}
+
+const DASHBOARD_STATE = {
+  bucket: 'top',
+  selectedId: null,
+  region: 'all',   // all | la | sf | remote | other
+  age: 'all',      // all | 7 | 14 | 30 (max age in days)
+  fit: 'all',      // all | 7 | 8 (minimum fit threshold)
+  signal: 'all',   // all | draft | network
+};
+
+function applyChipFilters(items) {
+  if (DASHBOARD_STATE.region !== 'all') {
+    items = items.filter(r => regionOf(r) === DASHBOARD_STATE.region);
+  }
+  if (DASHBOARD_STATE.age !== 'all') {
+    const maxDays = parseInt(DASHBOARD_STATE.age);
+    items = items.filter(r => {
+      const p = formatPosted(r.posted_at);
+      if (p.days === null) return true;  // missing posted_at always passes
+      return p.days <= maxDays;
+    });
+  }
+  if (DASHBOARD_STATE.fit !== 'all') {
+    const minFit = parseFloat(DASHBOARD_STATE.fit);
+    items = items.filter(r => (r.cc_realistic_fit ?? r.fit_score ?? 0) >= minFit);
+  }
+  if (DASHBOARD_STATE.signal === 'draft') {
+    items = items.filter(r => r.application_answers && r.application_answers !== '[]');
+  } else if (DASHBOARD_STATE.signal === 'network') {
+    items = items.filter(r => !!r.cc_network_signal);
+  }
+  return items;
+}
+
+function visibleItems() {
+  let items = DATA.filter(r => dashboardBucket(r) === DASHBOARD_STATE.bucket);
+  if (['top', 'ok'].includes(DASHBOARD_STATE.bucket)) {
+    items = items.filter(r => !isStale(r));
+  }
+  items = applyChipFilters(items);
+  items.sort(sortByActionability);  // fit DESC × posted-age decay
+  return items;
+}
+
+function pillsCompact(r) {
+  // Single signal in the list row: 📋 lights when an application Q+A draft
+  // is ready to copy from the detail pane. Network signal (🎯) and Opus
+  // action hint (📝) used to live here too — removed 5/22 because they
+  // sub-rank within a tier the user already sees (重点/直接/批量), creating
+  // visual noise without changing the user's decision. Both still appear
+  // as text sections inside the detail pane when present.
+  const hasAppDraft = r.application_answers && r.application_answers !== '[]';
+  if (!hasAppDraft) return '';
+  return `<span class="lr-pills"><span class="on" title="申请表单草稿就绪 — 详情面板可一键复制 Q+A">📋</span></span>`;
+}
+
+function renderListRow(r) {
+  const fit = r.cc_realistic_fit ?? r.fit_score;
+  const fitFloor = Math.floor(fit || 0);
+  const fitDisplay = fit != null ? Number(fit).toFixed(1).replace(/\.0$/, '') : '?';
+  const company = escapeHtml(r.company_name || '?');
+  const role = escapeHtml(r.role_title || '?');
+  const posted = formatPosted(r.posted_at);
+  const reason = surfacingReason(r);
+  const reasonChip = reason.label
+    ? `<span class="lr-reason ${reason.cls}" title="${posted.rel} 老岗 — 系统觉得还值得看：${reason.label}">${reason.icon} ${reason.label}</span>`
+    : '';
+  const isSel = DASHBOARD_STATE.selectedId === r.id;
+  const mk = getMark(r);
+  const markBadge2 = mk
+    ? `<span class="lr-mark-badge ${mk.status}">${mk.status === 'sent' ? '✓ 投' : '✗ 跳'}</span>`
+    : '';
+  // Per-card tier badge removed 5/22 — tab placement (最适合 vs 还行) + fit
+  // number already express priority. The badge was a redundant noise channel.
+  // Network signal text now surfaces directly on the row when present so the
+  // ps-network header stat isn't a mystery counter.
+  const netLine = r.cc_network_signal
+    ? `<div class="lr-net" title="Opus 挖到的 warm-intro 路径">🎯 ${escapeHtml(r.cc_network_signal.slice(0, 110))}${r.cc_network_signal.length > 110 ? '…' : ''}</div>`
+    : '';
+  const isTopFit = (fit ?? 0) >= 9;
+  return `<div class="list-row${isSel ? ' selected' : ''}${isNew(r) ? ' is-new' : ''}${isTopFit ? ' is-top-fit' : ''}" data-id="${r.id}" onclick="selectItem(${r.id})">
+    <span class="lr-fit f${fitFloor}">${fitDisplay}</span>
+    <div class="lr-main">
+      <div class="lr-co">${company}</div>
+      <div class="lr-role">${role}</div>
+      ${netLine}
+      <div class="lr-bottom">${pillsCompact(r)}${isNew(r) ? '<span class="new-badge" style="margin:0;padding:0 4px;font-size:9px;">新</span>' : ''}</div>
+    </div>
+    <div class="lr-right">
+      <span class="lr-posted ${posted.cls}" title="发布 ${posted.full}">📅 ${posted.rel}</span>
+      ${reasonChip}
+      ${markBadge2}
+    </div>
+  </div>`;
+}
+
+function renderDetail(r) {
+  if (!r) {
+    return `<div class="detail-empty">
+      <div class="big">📋</div>
+      <div>选一条岗位看详情</div>
+      <div class="hint">
+        左边列表点击 / 键盘 <kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>j</kbd><kbd>k</kbd> 移动选中。<br/>
+        <kbd>Enter</kbd> 打开 JD · <kbd>m</kbd> 标已投 · <kbd>x</kbd> 跳过 · <kbd>1</kbd>-<kbd>4</kbd> 切换 tab。
+      </div>
+    </div>`;
+  }
+  const fit = r.cc_realistic_fit ?? r.fit_score;
+  const fitFloor = Math.floor(fit || 0);
+  const fitDisplay = fit != null ? Number(fit).toFixed(1).replace(/\.0$/, '') : '?';
+  const tier = r.cc_tier || '';
+  const action = TIER_ACTION[tier];
+  const actionBadge = action ? `<span class="tier-badge ${tier}" title="${action.hint}">${action.icon} ${action.label}</span>` : '';
+  const newBadge = isNew(r) ? '<span class="new-badge">新</span>' : '';
+  const posted = formatPosted(r.posted_at);
+  const reason = surfacingReason(r);
+  const analyzedRel = r.cc_analyzed_at ? formatTime(r.cc_analyzed_at) : '';
+
+  const hasNet = !!r.cc_network_signal;
+  const hasAction = !!r.cc_action_summary;
+  const hasAppAnswers = !!r.application_answers && r.application_answers !== '[]';
+  const appStatus = r.application_fetch_status;
+  // Single status pill: did the fetch+draft pipeline produce something usable?
+  // Network signal (🎯) and Opus action hint (📝) used to be pills here too —
+  // removed because they sub-rank within tier the user already sees. Their
+  // data still renders as full text sections further down when present.
+  const pills = `<div class="detail-pills">
+    <span class="completeness-pill ${hasAppAnswers ? 'has-answers' : 'dim'}">${hasAppAnswers ? '📋 申请表单草稿就绪' : (appStatus === 'success' ? '⊘ 仅 Y/N，无 essay' : (appStatus === 'no_form' ? '⊘ Portal 无 essay 题' : (appStatus === 'unsupported_url' ? '⊘ URL 非 ATS' : (appStatus ? '⊘ ' + appStatus : '⏳ 待抓取'))))}</span>
+  </div>`;
+
+  const openUrl = r.cc_apply_link || r.source_url;
+  const mk = getMark(r);
+  const markUI = mk
+    ? `${markBadge(mk)}<span class="unmark-link" onclick="unmark(${r.id}, event)" title="撤销标记">撤销</span>`
+    : markButtons(r.id);
+  const actions = `<div class="detail-actions">
+    ${openUrl ? `<a href="${escapeHtml(openUrl)}" target="_blank" rel="noopener" class="btn-open">打开 JD ↗<span class="keyhint">Enter</span></a>` : ''}
+    ${hasAppAnswers ? `<button class="btn-copy" onclick="copyAllAnswers(${r.id})">📋 复制全部答案<span class="keyhint">c</span></button>` : ''}
+    ${markUI}
+  </div>`;
+
+  return `
+    <div class="detail-head">
+      <span class="detail-fit f${fitFloor}">${fitDisplay}</span>
+      <span class="detail-co">${escapeHtml(r.company_name || '?')}</span>
+      <span class="detail-role">· ${escapeHtml(r.role_title || '?')}</span>
+      ${actionBadge}${newBadge}
+    </div>
+    <div class="detail-meta">
+      <span class="posted-tag ${posted.cls}">📅 ${posted.full} (${posted.rel}前)</span>
+      ${r.role_location ? `<span>📍 ${escapeHtml(r.role_location)}</span>` : ''}
+      ${r.company_stage ? `<span>· ${escapeHtml(r.company_stage)}</span>` : ''}
+      ${analyzedRel ? `<span>· 分析 ${analyzedRel} 前</span>` : ''}
+      ${r.source ? `<span>· ${escapeHtml(r.source)}</span>` : ''}
+    </div>
+    ${pills}
+    ${reason.key !== 'recent' && reason.key !== 'none' ? `<div class="detail-section" style="background:rgba(74,222,128,0.06);border-left:3px solid rgba(74,222,128,0.4);padding:0.6rem 0.85rem;border-radius:3px;margin-bottom:0.9rem;"><span class="label" style="color:#86efac;">🤔 为什么 ${posted.rel} 老岗还在 dashboard</span><div class="content" style="font-size:0.85rem;color:var(--text);">${reason.icon} <strong>${reason.label}</strong> — ${REASON_EXPLAIN[reason.key]}</div></div>` : ''}
+    ${reason.key === 'none' ? `<div class="detail-section" style="background:rgba(148,163,184,0.06);border-left:3px solid rgba(148,163,184,0.3);padding:0.6rem 0.85rem;border-radius:3px;margin-bottom:0.9rem;"><span class="label" style="color:var(--text-3);">⚠️ ${posted.rel} 老岗，无强保留理由</span><div class="content" style="font-size:0.82rem;color:var(--text-2);">Fit 不够高、没网络路径、没草稿、不是 founding 类。可以 ⌨ x 跳过。</div></div>` : ''}
+    ${!r.cc_tier ? `<div class="detail-section" style="background:rgba(251,191,36,0.06);border-left:3px solid rgba(251,191,36,0.4);padding:0.6rem 0.85rem;border-radius:3px;"><span class="label" style="color:#fcd34d;">⏳ Opus 还没分析过</span><div class="content" style="font-size:0.82rem;color:var(--text-2);">Haiku 评分 ${(r.cc_realistic_fit ?? r.fit_score)} 没到 fit≥8 cc-analyze 门槛。下面是 Haiku 的初评，你自己判断要不要投。</div></div>` : ''}
+    ${hasNet ? `<div class="detail-section net"><span class="label">🎯 网络信号</span><div class="content">${escapeHtml(r.cc_network_signal)}</div></div>` : ''}
+    ${hasAction ? `<div class="detail-section action"><span class="label">→ 行动 hint</span><div class="content">${escapeHtml(r.cc_action_summary)}</div></div>` : ''}
+    ${r.cc_analysis ? `<div class="detail-section"><span class="label">Opus 深度分析</span><div class="content">${escapeHtml(r.cc_analysis)}</div></div>` : ''}
+    ${r.cc_next_action ? `<div class="detail-section"><span class="label">Next action (Opus)</span><div class="content" style="color:var(--green);">${escapeHtml(r.cc_next_action)}</div></div>` : ''}
+    ${renderApplicationSection(r)}
+    ${r.fit_reasoning ? `<div class="detail-section"><span class="label">Haiku fit reasoning (原评分)</span><div class="content" style="color:var(--text-2);font-size:0.82rem;">${escapeHtml(r.fit_reasoning)}</div></div>` : ''}
+    ${actions}
+  `;
+}
+
+// ----- Application questions/answers (5/22 feature) -------------------------
+// Each answer rendered with its own Copy button. "Copy all" button at the top
+// pastes labeled Q/A pairs for one-shot transfer to the portal.
+function renderApplicationSection(r) {
+  if (!r.application_answers || r.application_answers === '[]') {
+    // No answers yet. Show fetch status if we tried.
+    if (r.application_fetch_status && r.application_fetch_status !== 'success') {
+      const map = {
+        'no_form': 'Portal 没找到 form (可能是外链 / SSO / SPA 渲染问题)',
+        'unsupported': 'browse 工具不可用',
+      };
+      const msg = map[r.application_fetch_status] || `抓取失败：${r.application_fetch_status}`;
+      return `<div class="detail-section app-section dim">
+        <span class="label">📝 申请表单（未抓取）</span>
+        <div class="content">${escapeHtml(msg)} — 去 portal 自己看看有哪些问题。</div>
+      </div>`;
+    }
+    if (r.application_fetch_status === 'success') {
+      return `<div class="detail-section app-section">
+        <span class="label">📝 申请表单</span>
+        <div class="content" style="color:var(--text-3);font-size:0.85rem;">只有 Yes/No 等基础字段，没有 essay 题目。直接去 portal 填即可。</div>
+      </div>`;
+    }
+    return '';
+  }
+  let answers;
+  try { answers = JSON.parse(r.application_answers); } catch (e) { return ''; }
+  if (!answers || !answers.length) return '';
+  const items = answers.map((a, i) => {
+    const kind = a.kind || 'essay';
+    const ansHtml = `<div class="app-q-text">${escapeHtml(a.label)}</div>
+      <div class="app-q-meta">${kind}${a.note ? ' · 注: ' + escapeHtml(a.note) : ''}</div>
+      <div class="app-a-wrap">
+        <div class="app-a-text" id="app-a-${r.id}-${i}">${escapeHtml(a.answer || '')}</div>
+        <button class="btn-copy-mini" onclick="copyAnswer(${r.id}, ${i})">📋 复制</button>
+      </div>`;
+    return `<div class="app-q">${ansHtml}</div>`;
+  }).join('');
+  return `<div class="detail-section app-section">
+    <div class="label">📝 申请表单草稿（${answers.length} 个问题）<span class="keyhint" style="margin-left:6px;">用前自己读一遍 + 改</span></div>
+    <div class="app-list">${items}</div>
+  </div>`;
+}
+
+window.copyAnswer = function(id, idx) {
+  const r = DATA.find(x => x.id === id);
+  if (!r || !r.application_answers) return;
+  let answers;
+  try { answers = JSON.parse(r.application_answers); } catch (e) { return; }
+  const a = answers[idx];
+  if (!a) return;
+  navigator.clipboard.writeText(a.answer || '').catch(() => {});
+  const btn = event && event.currentTarget;
+  if (btn) {
+    const orig = btn.textContent;
+    btn.textContent = '✓ 已复制';
+    setTimeout(() => { btn.textContent = orig; }, 1200);
+  }
+};
+
+window.copyAllAnswers = function(id) {
+  const r = DATA.find(x => x.id === id);
+  if (!r || !r.application_answers) return;
+  let answers;
+  try { answers = JSON.parse(r.application_answers); } catch (e) { return; }
+  const blob = answers.map(a => `Q: ${a.label}\nA: ${a.answer || ''}`).join('\n\n---\n\n');
+  navigator.clipboard.writeText(blob).catch(() => {});
+};
+
+window.selectItem = function(id) {
+  DASHBOARD_STATE.selectedId = id;
+  renderDashboard();
+  // scroll selected into view
+  const sel = document.querySelector('.list-row.selected');
+  if (sel) sel.scrollIntoView({ block: 'nearest' });
+};
+
+window.switchTab = function(bucket) {
+  DASHBOARD_STATE.bucket = bucket;
+  DASHBOARD_STATE.selectedId = null;
+  renderDashboard();
+  // Auto-select first item in new tab
+  const items = visibleItems();
+  if (items.length) selectItem(items[0].id);
+};
+
+// Tab-specific empty states. Each gives a concrete next action.
+const EMPTY_STATES = {
+  top:      { msg: '没有"最适合"的待投岗位', sub: 'nb fit≥8 的都处理完了。去「还行」看 fit 6-7 的边缘候选', linkBucket: 'ok', linkLabel: '看 还行 →' },
+  ok:       { msg: '没有"还行"的待投岗位', sub: '边缘队列也清空了。回「最适合」或等今晚 20:30 cron 出新货', linkBucket: 'top', linkLabel: '看 最适合 →' },
+  sent:     { msg: '还没投递任何岗位', sub: '从「最适合」挑一个复制 Q+A 草稿即投', linkBucket: 'top', linkLabel: '看 最适合 →' },
+  awaiting: { msg: '没有等回复的岗位', sub: '投了超过 7 天才会出现在这里。去「已投递」看刚投的', linkBucket: 'sent', linkLabel: '看 已投递 →' },
+};
+
+function renderEmptyState(bucket) {
+  const s = EMPTY_STATES[bucket] || { msg: '空', sub: '', linkBucket: 'jingxiu', linkLabel: '回到重点联系 →' };
+  return `<div class="tab-empty">
+    <div class="te-msg">${escapeHtml(s.msg)}</div>
+    <div class="te-sub">${escapeHtml(s.sub)}</div>
+    <button class="te-link" onclick="switchTab('${s.linkBucket}')">${escapeHtml(s.linkLabel)}</button>
+  </div>`;
+}
+
+function renderDashboard() {
+  const counts = { top: 0, ok: 0, sent: 0, awaiting: 0 };
+  const regionCounts = { all: 0, la: 0, sf: 0, remote: 0, other: 0 };
+  const signalCounts = { all: 0, draft: 0, network: 0 };
+  for (const r of DATA) {
+    const b = dashboardBucket(r);
+    if (b === 'hidden') continue;
+    if (['top', 'ok'].includes(b) && isStale(r)) continue;
+    counts[b]++;
+    if (b === DASHBOARD_STATE.bucket) {
+      regionCounts.all++;
+      regionCounts[regionOf(r)]++;
+      signalCounts.all++;
+      if (r.application_answers && r.application_answers !== '[]') signalCounts.draft++;
+      if (r.cc_network_signal) signalCounts.network++;
+    }
+  }
+  document.getElementById('tabnum-top').textContent = counts.top;
+  document.getElementById('tabnum-ok').textContent = counts.ok;
+  document.getElementById('tabnum-sent').textContent = counts.sent;
+  document.getElementById('tabnum-awaiting').textContent = counts.awaiting;
+  document.getElementById('lfn-region-all').textContent = regionCounts.all;
+  document.getElementById('lfn-region-la').textContent = regionCounts.la;
+  document.getElementById('lfn-region-sf').textContent = regionCounts.sf;
+  document.getElementById('lfn-region-remote').textContent = regionCounts.remote;
+  document.getElementById('lfn-region-other').textContent = regionCounts.other;
+  document.getElementById('lfn-signal-draft').textContent = signalCounts.draft;
+  document.getElementById('lfn-signal-network').textContent = signalCounts.network;
+
+  // Active tab + chip styling
+  document.querySelectorAll('.list-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.bucket === DASHBOARD_STATE.bucket);
+  });
+  document.querySelectorAll('.lf-chip').forEach(c => {
+    const key = c.dataset.filter === 'region' ? DASHBOARD_STATE.region
+              : c.dataset.filter === 'age'    ? DASHBOARD_STATE.age
+              : c.dataset.filter === 'fit'    ? DASHBOARD_STATE.fit
+              : c.dataset.filter === 'signal' ? DASHBOARD_STATE.signal
+              : null;
+    c.classList.toggle('active', c.dataset.value === String(key));
+  });
+
+  // Render list
+  const listEl = document.getElementById('list-rows');
+  const items = visibleItems();
+  if (items.length === 0) {
+    listEl.innerHTML = renderEmptyState(DASHBOARD_STATE.bucket);
+  } else {
+    listEl.innerHTML = items.map(renderListRow).join('');
+  }
+
+  // Render detail (clear selection if it's no longer in visible set)
+  if (DASHBOARD_STATE.selectedId && !items.find(r => r.id === DASHBOARD_STATE.selectedId)) {
+    DASHBOARD_STATE.selectedId = null;
+  }
+  const detailEl = document.getElementById('detail-pane');
+  const selected = DASHBOARD_STATE.selectedId ? DATA.find(r => r.id === DASHBOARD_STATE.selectedId) : null;
+  detailEl.innerHTML = renderDetail(selected);
+
+  // Header pipeline stats — global counts (independent of current tab + chips)
+  document.getElementById('ps-top').textContent = counts.top;
+  document.getElementById('ps-ok').textContent = counts.ok;
+  document.getElementById('ps-sent').textContent = counts.sent;
+  document.getElementById('ps-await').textContent = counts.awaiting;
+  // Total drafted across all active queue (top + ok) — direct match to filter chip.
+  const draftN = DATA.filter(r => {
+    if (!r.application_answers || r.application_answers === '[]') return false;
+    const b = dashboardBucket(r);
+    return (b === 'top' || b === 'ok') && !isStale(r);
+  }).length;
+  document.getElementById('ps-draft').textContent = draftN;
+  // 24h pipeline activity — items scored by Haiku in last 24h
+  const cutoff = Date.now() - 86400 * 1000;
+  const fresh = DATA.filter(r => {
+    if (!r.scored_at) return false;
+    const d = new Date(String(r.scored_at).replace(' ', 'T') + 'Z');
+    return !isNaN(d.getTime()) && d.getTime() > cutoff;
+  });
+  document.getElementById('ps-fresh').textContent = fresh.length;
+}
+
+// Chip click handler — bound once on init.
+function bindChipHandlers() {
+  document.querySelectorAll('.lf-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const filter = chip.dataset.filter;
+      const value = chip.dataset.value;
+      if (filter === 'region') DASHBOARD_STATE.region = value;
+      else if (filter === 'age') DASHBOARD_STATE.age = value;
+      else if (filter === 'fit') DASHBOARD_STATE.fit = value;
+      else if (filter === 'signal') DASHBOARD_STATE.signal = value;
+      DASHBOARD_STATE.selectedId = null;
+      renderDashboard();
+      const items = visibleItems();
+      if (items.length) selectItem(items[0].id);
+    });
+  });
+}
+
+function moveSelection(delta) {
+  const items = visibleItems();
+  if (!items.length) return;
+  let idx = items.findIndex(r => r.id === DASHBOARD_STATE.selectedId);
+  if (idx === -1) idx = delta > 0 ? -1 : items.length;
+  idx = Math.max(0, Math.min(items.length - 1, idx + delta));
+  selectItem(items[idx].id);
+}
+
+function bindDashboardKeys() {
+  document.querySelectorAll('.list-tab').forEach(t => {
+    t.addEventListener('click', () => switchTab(t.dataset.bucket));
+  });
+  document.addEventListener('keydown', (e) => {
+    // Don't capture when typing in inputs/selects (advanced table search)
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k === 'j' || k === 'ArrowDown') { e.preventDefault(); moveSelection(1); }
+    else if (k === 'k' || k === 'ArrowUp') { e.preventDefault(); moveSelection(-1); }
+    else if (k === 'Enter' || k === 'o') {
+      const r = DATA.find(x => x.id === DASHBOARD_STATE.selectedId);
+      if (r) {
+        const url = r.cc_apply_link || r.source_url;
+        if (url) window.open(url, '_blank');
+      }
+    }
+    else if (k === 'c') {
+      const r = DATA.find(x => x.id === DASHBOARD_STATE.selectedId);
+      if (r && r.cc_outreach_draft) copyDraft(r.id);
+    }
+    else if (k === 'm') {
+      if (DASHBOARD_STATE.selectedId) markAndCopy(DASHBOARD_STATE.selectedId, 'sent', { stopPropagation: () => {}, currentTarget: { parentElement: { querySelector: () => null } } });
+    }
+    else if (k === 'x') {
+      if (DASHBOARD_STATE.selectedId) markAndCopy(DASHBOARD_STATE.selectedId, 'dropped', { stopPropagation: () => {}, currentTarget: { parentElement: { querySelector: () => null } } });
+    }
+    else if (k === '1') switchTab('top');
+    else if (k === '2') switchTab('ok');
+    else if (k === '3') switchTab('sent');
+    else if (k === '4') switchTab('awaiting');
+  });
+}
+
+function initDashboard() {
+  document.body.classList.add('dashboard-mode');
+  bindDashboardKeys();
+  bindChipHandlers();
+  renderDashboard();
+  // Auto-select first item on load
+  const items = visibleItems();
+  if (items.length) selectItem(items[0].id);
+}
+
+// Legacy renderer kept for the old advanced table path (no-op now — the
+// old tier-sections div has been removed from the inbox layout).
+function renderTierSections() {
+  const container = document.getElementById('tier-sections');
+  if (!container) return;
+  const byTier = { T1: [], T2: [], T3: [] };
+  for (const r of DATA) {
+    if (!r.cc_tier || r.cc_tier === 'T4') continue;
+    if (getMark(r)) continue;
+    if (byTier[r.cc_tier]) byTier[r.cc_tier].push(r);
+  }
+  // Sort each tier: new first, then by cc_realistic_fit desc
+  for (const k of Object.keys(byTier)) {
+    byTier[k].sort((a, b) => {
+      const an = isNew(a) ? 1 : 0, bn = isNew(b) ? 1 : 0;
+      if (an !== bn) return bn - an;
+      return (b.cc_realistic_fit ?? b.fit_score ?? 0) - (a.cc_realistic_fit ?? a.fit_score ?? 0);
+    });
+  }
+  const sections = ['T1', 'T2', 'T3'].map(tier => {
+    const items = byTier[tier];
+    if (!items.length) return '';
+    const info = TIER_LABEL[tier];
+    const showLimit = tier === 'T1' ? items.length : (tier === 'T2' ? 10 : 8);
+    const visible = items.slice(0, showLimit);
+    const more = items.length - visible.length;
+    const rows = visible.map(r => {
+      const newB = isNew(r) ? '<span class="new-badge">新</span>' : '';
+      const sig = r.cc_network_signal ? `<div style="font-size:11px;color:#fca5a5;margin-top:2px;">🎯 ${escapeHtml(r.cc_network_signal.slice(0,90))}${r.cc_network_signal.length>90?'…':''}</div>` : '';
+      const action = r.cc_action_summary ? `<div style="font-size:11px;color:#fbbf24;margin-top:2px;">→ ${escapeHtml(r.cc_action_summary.slice(0,120))}${r.cc_action_summary.length>120?'…':''}</div>` : '';
+      // Unified "open" button: prefer cc_apply_link, fall back to source_url
+      const openUrl = r.cc_apply_link || r.source_url;
+      const openHtml = openUrl ? `<a href="${escapeHtml(openUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-size:11px;color:#86efac;text-decoration:none;padding:3px 8px;background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.3);border-radius:3px;">打开 JD ↗</a>` : '';
+      const fitN = r.cc_realistic_fit ?? r.fit_score;
+      // Expandable details: full cc_analysis + outreach draft + next action
+      const detailId = `td-${r.id}`;
+      const draftId = `tdraft-${r.id}`;
+      const fullSig = r.cc_network_signal ? `<div class="network-signal">🎯 网络信号: ${escapeHtml(r.cc_network_signal)}</div>` : '';
+      const fullAction = r.cc_action_summary ? `<div class="action-summary">→ ${escapeHtml(r.cc_action_summary)}</div>` : '';
+      const fullAnalysis = r.cc_analysis ? `<div class="cc-analysis-text" style="margin-top:8px;">${escapeHtml(r.cc_analysis)}</div>` : '';
+      const fullNextAction = r.cc_next_action ? `<div class="cc-next" style="margin-top:6px;"><span class="label">Next</span>${escapeHtml(r.cc_next_action)}</div>` : '';
+      let draftBlock = '';
+      if (r.cc_outreach_draft) {
+        draftBlock = `<div class="outreach-toggle" onclick="event.stopPropagation(); document.getElementById('${draftId}').classList.toggle('open')">📋 展开 CC 写的 cover letter / DM</div>
+          <div class="outreach-draft" id="${draftId}"><button class="copy-btn" onclick="event.stopPropagation(); const draft=${JSON.stringify(r.cc_outreach_draft)}; navigator.clipboard.writeText(draft); this.innerText='已复制 ✓'; setTimeout(()=>this.innerText='复制',1500);">复制</button>${escapeHtml(r.cc_outreach_draft)}</div>`;
+      }
+      const detailsBlock = (fullSig || fullAction || fullAnalysis || fullNextAction || draftBlock) ? `<div class="tier-row-details" id="${detailId}" style="display:none;grid-column:1/-1;padding:12px 16px 8px 16px;background:rgba(15,23,42,0.4);border-top:1px solid rgba(148,163,184,0.1);">
+        ${fullSig}${fullAction}${fullAnalysis}${fullNextAction}${draftBlock}
+      </div>` : '';
+      return `<div class="tier-row" onclick="(function(el){var d=el.querySelector('.tier-row-details');if(d){d.style.display = d.style.display==='none'?'block':'none';}})(this)" style="cursor:pointer;">
+        <span class="fit-num">${fitN != null ? Number(fitN).toFixed(1).replace(/\.0$/,'') : '?'}${newB}</span>
+        <div class="co">${escapeHtml(r.company_name || '?')}</div>
+        <div class="role-cell">${escapeHtml(r.role_title || '?')}${sig}${action}</div>
+        <div style="font-size:11px;color:#94a3b8;">${escapeHtml(r.role_location || '')}</div>
+        <div style="font-size:11px;color:#94a3b8;">${escapeHtml(r.company_stage || '')}</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${openHtml}${markButtons(r.id)}</div>
+        ${detailsBlock}
+      </div>`;
+    }).join('');
+    return `<div class="tier-section ${tier}">
+      <h3>${info.icon} ${tier} · ${info.name} <span style="opacity:0.6;font-weight:400;font-size:12px;">${info.desc}</span> <span style="float:right;font-size:11px;color:#94a3b8;font-weight:400;">${items.length} 个</span></h3>
+      ${rows}
+      ${more > 0 ? `<div style="padding:8px 12px;font-size:11px;color:#94a3b8;">+ ${more} more (滚到完整列表看)</div>` : ''}
+    </div>`;
+  }).join('');
+  container.innerHTML = sections;
+}
+
+const REGION_PATTERNS = {
+  bay: /\b(san francisco|sf\b|bay area|south san francisco|palo alto|mountain view|menlo park|redwood city|san mateo|san jose|sunnyvale|santa clara|cupertino|berkeley|oakland|emeryville|alameda|foster city)\b/i,
+  la:  /\b(los angeles|\bla,\b|\bla\b|santa monica|venice|culver city|pasadena|burbank|long beach|hollywood|west hollywood|el segundo|beverly hills|inglewood|glendale|torrance|sherman oaks|studio city|north hollywood|woodland hills|manhattan beach|hermosa beach|redondo beach|marina del rey|playa vista|westwood|brentwood|santa clarita|pomona|west covina|downey|carson|gardena|orange county|\boc\b|irvine|anaheim|santa ana|newport beach|costa mesa|fullerton|huntington beach|garden grove|tustin|mission viejo|laguna beach|laguna niguel|laguna hills|aliso viejo|fountain valley|lake forest|placentia|yorba linda|brea|cypress|san bernardino|riverside|rancho cucamonga|ontario|fontana|redlands|chino hills|chino|upland|corona|murrieta|temecula|moreno valley|hemet|jurupa valley|ventura|oxnard|thousand oaks|simi valley|camarillo|moorpark|palm springs|indio|coachella|cathedral city|palm desert|southern california|socal|greater los angeles|la metro)\b/i,
+  sd:  /\b(san diego|carlsbad|la jolla)\b/i,
+  remote: /\b(remote|anywhere|distributed|work from home|wfh)\b/i,
+};
+
+function ageDays(posted_at) {
+  if (!posted_at) return null;
+  const d = new Date(String(posted_at).replace(' ', 'T') + (String(posted_at).endsWith('Z') ? '' : 'Z'));
+  if (isNaN(d.getTime())) return null;
+  return Math.floor((new Date() - d) / 86400000);
+}
+
+function render() {
+  const search = document.getElementById('search').value.toLowerCase().trim();
+  const track = document.getElementById('track').value;
+  const status = document.getElementById('status').value;
+  const source = document.getElementById('source').value;
+  const region = document.getElementById('region').value;
+  const recencyRaw = document.getElementById('recency').value;
+  const minScore = parseFloat(document.getElementById('min-score').value);
+  const visaFilter = document.getElementById('visa').value;
+  const ccFilter = document.getElementById('cc-filter').value;
+
+  let rows = DATA.filter(r => {
+    // Mark-state gating runs FIRST so the rest of the filter chain operates on
+    // the right subset:
+    //   - "✅ 已投递" tab  -> only items marked sent (DB or local)
+    //   - explicit "Sent/Dropped/etc." dropdown -> defer to existing status filter
+    //   - everything else (default)            -> hide anything marked
+    const mark = getMark(r);
+    if (window._appliedOnly) {
+      if (!mark || mark.status !== 'sent') return false;
+    } else if (!status) {
+      if (mark) return false;
+    }
+    const score = r.display_score ?? r.fit_score ?? 0;
+    if (score < minScore) return false;
+    if (track && r.role_track !== track) return false;
+    if (status && r.status !== status) return false;
+    if (source && r.source !== source) return false;
+    if (region) {
+      const loc = (r.role_location || '');
+      const pat = REGION_PATTERNS[region];
+      if (!pat || !pat.test(loc)) return false;
+    }
+    // Recency filter logic:
+    //   "" = show all, including stale ATS
+    //   "default" = hide ATS posted > 90 days; non-ATS unaffected
+    //   "<N>" = only show items posted within N days (any source w/ posted_at)
+    if (recencyRaw === 'default') {
+      if (r.source && r.source.startsWith('ats_') && r.posted_at) {
+        const age = ageDays(r.posted_at);
+        if (age !== null && age > 90) return false;
+      }
+    } else if (recencyRaw && recencyRaw !== '') {
+      const recency = parseInt(recencyRaw, 10);
+      const age = ageDays(r.posted_at);
+      if (age === null || age > recency) return false;
+    }
+    // Visa filter
+    if (visaFilter === 'hide_dealbreaker') {
+      if (DEALBREAKER_VISA.has(r.visa_signal)) return false;
+    } else if (visaFilter === 'explicitly_friendly') {
+      if (r.visa_signal !== 'explicitly_friendly') return false;
+    }
+    // "新今天" tab: only items analyzed in last 24h
+    if (window._newOnly && !isNew(r)) return false;
+    // CC filter (now tier-aware)
+    if (ccFilter === 'hide_skip_visa') {
+      if (r.cc_verdict === 'skip' || r.cc_verdict === 'visa_block') return false;
+      if (r.cc_tier === 'T4') return false;
+    } else if (ccFilter === 'analyzed') {
+      if (!r.cc_verdict && !r.cc_tier) return false;
+    } else if (ccFilter === 'not_analyzed') {
+      if (r.cc_verdict || r.cc_tier) return false;
+    } else if (ccFilter === 'T1' || ccFilter === 'T2' || ccFilter === 'T3' || ccFilter === 'T4') {
+      if (r.cc_tier !== ccFilter) return false;
+    } else if (ccFilter === 'skip_visa') {
+      if (r.cc_verdict !== 'skip' && r.cc_verdict !== 'visa_block' && r.cc_tier !== 'T4') return false;
+    }
+    if (search) {
+      const text = [
+        r.company_name, r.role_title, r.company_sector, r.role_location,
+        r.fit_reasoning, r.company_stage, r.source
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!text.includes(search)) return false;
+    }
+    return true;
+  });
+
+  rows.sort((a, b) => {
+    const av = a[sortKey];
+    const bv = b[sortKey];
+    if (av == null && bv == null) return 0;
+    if (av == null) return 1;
+    if (bv == null) return -1;
+    if (av < bv) return sortDir === 'desc' ? 1 : -1;
+    if (av > bv) return sortDir === 'desc' ? -1 : 1;
+    return 0;
+  });
+
+  document.getElementById('showing-count').textContent = rows.length;
+  const tbody = document.getElementById('rows');
+  if (rows.length === 0) {
+    tbody.innerHTML = '';
+    document.getElementById('empty').style.display = 'block';
+    return;
+  }
+  document.getElementById('empty').style.display = 'none';
+
+  tbody.innerHTML = rows.map(r => {
+    const displayScore = r.display_score ?? r.fit_score;
+    const score = displayScore == null ? '—' : Number(displayScore).toFixed(1).replace(/\.0$/, '');
+    const scoreFloor = Math.floor(displayScore || 0);
+    const recent = isRecent(r.scored_at);
+    const bonus = r.freshness_bonus || 0;
+    const rawScore = r.fit_score == null ? null : Number(r.fit_score).toFixed(1).replace(/\.0$/, '');
+    let rawLine = '';
+    if (bonus !== 0 && rawScore != null) {
+      const sign = bonus > 0 ? '+' : '';
+      rawLine = `<div class="raw-score">raw ${rawScore} <span class="delta">(${sign}${bonus.toFixed(1)})</span></div>`;
+    }
+    // Freshness badge
+    const age = ageDays(r.posted_at);
+    let fbClass = '', fbLabel = '';
+    if (age !== null) {
+      if (age <= 3) { fbClass = 'fb-fresh'; fbLabel = `🔥 ${age}d`; }
+      else if (age <= 14) { fbClass = 'fb-recent'; fbLabel = `${age}d`; }
+      else if (age <= 90) { fbClass = ''; fbLabel = ''; }
+      else if (age <= 180) { fbClass = 'fb-stale'; fbLabel = `${Math.floor(age/30)}mo old`; }
+      else { fbClass = 'fb-old'; fbLabel = `${Math.floor(age/30)}mo old`; }
+    }
+    const fbBadge = fbLabel ? `<span class="freshness-badge ${fbClass}">${fbLabel}</span>` : '';
+    // Play type pill + visa badge (both above intel block)
+    const pt = playType(r);
+    const playPill = pt && PLAY_LABEL[pt] ? `<span class="play-pill ${pt}" title="${escapeHtml(PLAY_LABEL[pt].tip)}">${PLAY_LABEL[pt].label}</span>` : '';
+    const visaBadge = r.visa_signal && VISA_LABEL[r.visa_signal] ? `<span class="visa-badge ${escapeHtml(r.visa_signal)}" title="${escapeHtml(VISA_LABEL[r.visa_signal].tip)}">${VISA_LABEL[r.visa_signal].label}</span>` : '';
+    const mk = getMark(r);
+    // On the applied tab, show the badge + "unmark" link. Otherwise show the
+    // ✓ 投了 / ✗ 跳过 buttons (only if the row has cc_tier — pre-Opus rows can
+    // still be marked but the action is rarely useful before analysis).
+    const markUI = mk
+      ? `${markBadge(mk)}<span class="unmark-link" onclick="unmark(${r.id}, event)" title="撤销标记">撤销</span>`
+      : (r.cc_tier ? markButtons(r.id) : '');
+    return `
+      <tr class="${recent ? 'scored-recent' : ''}">
+        <td>
+          <span class="score s${scoreFloor}">${score}</span>
+          ${rawLine}
+        </td>
+        <td>
+          <div class="company">${escapeHtml(r.company_name || '?')}</div>
+          ${r.fit_reasoning ? `<div class="reason">${escapeHtml(r.fit_reasoning)}</div>` : ''}
+          ${fbBadge}${playPill}${visaBadge}
+          <div style="margin-top:6px;">${markUI}</div>
+          ${renderCC(r)}
+          ${renderIntel(r)}
+        </td>
+        <td>
+          <div class="role-title">${escapeHtml(r.role_title || '—')}${r.jd_specificity && SPEC_LABEL[r.jd_specificity] ? `<span class="spec-badge ${escapeHtml(r.jd_specificity)}" title="${escapeHtml(SPEC_LABEL[r.jd_specificity].tip)}">${SPEC_LABEL[r.jd_specificity].label}</span>` : ''}</div>
+          ${r.role_track ? `<div class="role-track">${escapeHtml(r.role_track)}</div>` : ''}
+        </td>
+        <td><div class="sector">${escapeHtml(r.company_sector || '')}</div></td>
+        <td><div class="location">${escapeHtml(r.role_location || '')}</div></td>
+        <td><div class="stage">${escapeHtml(r.company_stage || '')}</div></td>
+        <td><a href="${escapeHtml(r.source_url || '#')}" target="_blank" rel="noopener">${escapeHtml(r.source)}</a></td>
+        <td><span class="time" title="${escapeHtml(formatFull(r.posted_at))}">${formatTime(r.posted_at) || '—'}</span></td>
+        <td><span class="time" title="${escapeHtml(formatFull(r.scored_at))}">${formatTime(r.scored_at)}</span></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+document.querySelectorAll('th.sortable').forEach(th => {
+  th.addEventListener('click', () => {
+    const k = th.dataset.sort;
+    if (sortKey === k) {
+      sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+    } else {
+      sortKey = k;
+      sortDir = th.dataset.defaultDir || 'desc';
+    }
+    document.querySelectorAll('th.sortable').forEach(t => {
+      t.classList.toggle('sort-active', t.dataset.sort === sortKey);
+      t.textContent = t.textContent.replace(/ [↓↑]$/, '');
+      if (t.dataset.sort === sortKey) {
+        t.textContent += ' ' + (sortDir === 'desc' ? '↓' : '↑');
+      }
+    });
+    render();
+  });
+});
+
+['search', 'track', 'status', 'source', 'region', 'recency', 'min-score', 'visa', 'cc-filter'].forEach(id => {
+  document.getElementById(id).addEventListener('input', render);
+});
+
+// Quick-tab buttons: each clicks to set cc-filter to the tier (or "" for All, "new" for 24h, "applied" for marked-sent)
+document.querySelectorAll('.quick-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    const tier = tab.dataset.tabTier;
+    const ccFilter = document.getElementById('cc-filter');
+    window._newOnly = false;
+    window._appliedOnly = false;
+    if (tier === '') {
+      ccFilter.value = 'hide_skip_visa';
+    } else if (tier === 'new') {
+      ccFilter.value = 'hide_skip_visa';
+      window._newOnly = true;
+    } else if (tier === 'applied') {
+      ccFilter.value = '';  // show all tiers including T4 when reviewing what we sent
+      window._appliedOnly = true;
+    } else {
+      ccFilter.value = tier;
+    }
+    document.querySelectorAll('.quick-tab').forEach(t => t.classList.toggle('active', t === tab));
+    render();
+  });
+});
+
+// Update quick-tab counts (tier-based). Marked items are excluded from the
+// active counts (they live in ✅ 已投递 now).
+function updateTabCounts() {
+  const minScore = parseFloat(document.getElementById('min-score').value);
+  const eligible = DATA.filter(r => (r.effective_score ?? 0) >= minScore);
+  const c = { T1: 0, T2: 0, T3: 0, T4: 0, all_active: 0, new: 0, applied: 0 };
+  eligible.forEach(r => {
+    const mk = getMark(r);
+    if (mk && mk.status === 'sent') c.applied++;
+    if (mk) return;  // marked items don't count toward active tabs
+    if (r.cc_tier === 'T4' || r.cc_verdict === 'skip' || r.cc_verdict === 'visa_block') return;
+    c.all_active++;
+    if (isNew(r)) c.new++;
+    if (r.cc_tier === 'T1') c.T1++;
+    else if (r.cc_tier === 'T2') c.T2++;
+    else if (r.cc_tier === 'T3') c.T3++;
+  });
+  document.getElementById('qt-count-all').textContent = c.all_active;
+  document.getElementById('qt-count-T1').textContent = c.T1;
+  document.getElementById('qt-count-T2').textContent = c.T2;
+  document.getElementById('qt-count-T3').textContent = c.T3;
+  document.getElementById('qt-count-new').textContent = c.new;
+  document.getElementById('qt-count-applied').textContent = c.applied;
+}
+updateTabCounts();
+document.getElementById('min-score').addEventListener('input', updateTabCounts);
+
+// Initial render with whatever marks are in DB/localStorage already (instant).
+// Then connect to Supabase and re-render once remote marks arrive (cross-device).
+initDashboard();
+renderInbox();
+renderTierSections();
+render();
+(async () => {
+  await initSupabase();
+  rerenderAll();
+})();
+</script>
+</body>
+</html>

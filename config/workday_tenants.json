@@ -1,0 +1,15 @@
+{
+  "_schema": "Each tenant: {name, tenant, cluster, site, region, notes}. Validate before adding by POSTing to https://{tenant}.{cluster}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs with body {appliedFacets:{},limit:5,offset:0,searchText:''} — must return 200, not 404/422.",
+  "tenants": [
+    {
+      "name": "ServiceTitan",
+      "tenant": "servicetitan",
+      "cluster": "wd1",
+      "site": "ServiceTitan",
+      "region": "LA",
+      "hq": "Glendale, CA",
+      "thesis_fit": "Vertical SaaS for HVAC / plumbing / electrical trades. Example tenant kept as a working sample. Replace this entry with tenants matching your own thesis."
+    }
+  ],
+  "_deferred": "Tenants needing manual careers-URL lookup to find correct site name (all returned 422 on common guesses): Procore, Snap Inc, GoodRx, Match Group/Tinder, Riot Games. Add by fetching company's careers page in a browser and extracting the /wday/cxs/{tenant}/{site}/ path."
+}
